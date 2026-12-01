@@ -20,6 +20,7 @@ march on.
 ## [Unreleased]
 
 - Add `thunderbird_mail_reply` (`Pikuri::Thunderbird::MailReply`), wired with `allow_compose_mail:` beside the mail tools: it opens a threaded, quoted reply as a draft in Thunderbird, from the address the message reached, its recipients taken from the message rather than the model.
+- Fix `Pikuri::Thunderbird::DateHelpers.when_label` labelling an event set in another zone with the machine's clock under that zone's name ("11:00 (UTC)" for 09:00 UTC on a Helsinki machine), which the model read as hours off; a timed event now reads `11:00–11:45 +02:00 (event's own zone UTC: 09:00–09:45)`.
 
 ## [0.2.0] - 2026-11-22
 

@@ -3,6 +3,46 @@
 describe Pikuri::Thunderbird::DateHelpers do
   DateHelpers = Pikuri::Thunderbird::DateHelpers
 
+  describe '.when_label of a timed event' do
+    before do
+      @old_tz = ENV['TZ']
+      ENV['TZ'] = 'Europe/Helsinki'
+    end
+
+    after { ENV['TZ'] = @old_tz }
+
+    def label(start, finish, tz)
+      DateHelpers.when_label({ start: start, end: finish, all_day: false, start_tz: tz })
+    end
+
+    it 'reads an event set in the machine zone on the machine clock alone' do
+      assert_equal '2026-12-08 08:30–09:15 +02:00',
+                   label(Time.utc(2026, 12, 8, 6, 30), Time.utc(2026, 12, 8, 7, 15), 'Europe/Helsinki')
+    end
+
+    it "never labels the machine clock with the event's zone" do
+      # "11:00 (UTC)" was read as 11:00 UTC, two hours late.
+      assert_equal "2026-12-01 11:00–11:45 +02:00 (event's own zone UTC: 09:00–09:45)",
+                   label(Time.utc(2026, 12, 1, 9), Time.utc(2026, 12, 1, 9, 45), 'UTC')
+    end
+
+    it "dates the event's own clock when it falls on another day" do
+      assert_equal "2026-12-02 03:00–03:45 +02:00 (event's own zone America/New_York: 2026-12-01 20:00–20:45)",
+                   label(Time.utc(2026, 12, 2, 1), Time.utc(2026, 12, 2, 1, 45), 'America/New_York')
+    end
+
+    it 'reads a fixed GMT offset and an event past midnight' do
+      assert_equal "2026-12-01 23:00 – 2026-12-02 01:00 +02:00 (event's own zone GMT+0530: 2026-12-02 02:30–04:30)",
+                   label(Time.utc(2026, 12, 1, 21), Time.utc(2026, 12, 1, 23), 'GMT+0530')
+    end
+
+    it 'keeps to the machine clock for a zone with no clock of its own, or one it cannot read' do
+      %w[floating Nowhere/Atlantis].each do |tz|
+        assert_equal '2026-12-01 11:00 +02:00', label(Time.utc(2026, 12, 1, 9), nil, tz)
+      end
+    end
+  end
+
   describe 'date-range bounds' do
     it 'treats a bare date as the START of the day for the after bound' do
       after = DateHelpers.parse_after('2026-07-15')

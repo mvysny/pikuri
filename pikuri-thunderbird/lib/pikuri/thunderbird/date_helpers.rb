@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'time'
+require 'tzinfo'
 
 module Pikuri
   module Thunderbird
@@ -9,12 +10,17 @@ module Pikuri
     # stay pure data accessors (raw {Time}s + tz strings), and out of the
     # tool classes so mail/calendar render dates identically.
     module DateHelpers
-      # Human "when" for a calendar event. All-day events render as a date
-      # (or date range, honoring the iCal exclusive DTEND); timed events
-      # render in the *machine's* local zone with the event's own tzid
-      # appended — a correct-in-the-common-case heuristic (TB host zone ==
-      # user zone == dominant event zone), with the tzid shown so a
-      # cross-zone event is legible.
+      LOGGER = Pikuri.logger_for('Thunderbird::DateHelpers')
+
+      # Human "when" for a calendar event, on a Helsinki machine:
+      #
+      #   2026-12-08 08:30–09:15 +02:00                                       # set in Europe/Helsinki
+      #   2026-12-01 11:00–11:45 +02:00 (event's own zone UTC: 09:00–09:45)   # set in UTC
+      #   2026-12-24 – 2026-12-26                                             # all-day
+      #
+      # A timed event reads on the machine's clock with its offset, plus its
+      # own zone's clock when that one differs. An all-day event is a date or
+      # a date range, honoring the iCal exclusive DTEND.
       #
       # @param event [Hash] a {Calendar} record (+:start+, +:end+, +:all_day+,
       #   +:start_tz+).
@@ -43,11 +49,51 @@ module Pikuri
 
       # @return [String]
       def self.timed_label(event)
+        start, finish = event.values_at(:start, :end).map { |t| t&.getlocal }
         tz = event[:start_tz].to_s
-        suffix = tz.empty? ? '' : " (#{tz})"
-        "#{event[:start].getlocal.strftime('%Y-%m-%d %H:%M')}#{suffix}"
+        own_start, own_end = event.values_at(:start, :end).map { |t| t && in_zone(t, tz) }
+        label = "#{span(start, finish)} #{start.strftime('%:z')}"
+        return label if own_start.nil? || own_start.utc_offset == start.utc_offset
+
+        "#{label} (event's own zone #{tz}: #{span(own_start, own_end, start.to_date)})"
       end
       private_class_method :timed_label
+
+      #   span(nine, nine_45)                          # => "2026-12-01 09:00–09:45"
+      #   span(nine, nine_45, Date.new(2026, 12, 1))   # => "09:00–09:45"
+      #   span(eleven_pm, one_am)                      # => "2026-12-01 23:00 – 2026-12-02 01:00"
+      #
+      # @param start [Time] on the clock to print.
+      # @param finish [Time, nil] on the same clock.
+      # @param day [Date, nil] the date the reader already has, left out of
+      #   +start+.
+      # @return [String]
+      def self.span(start, finish, day = nil)
+        from = start.strftime(start.to_date == day ? '%H:%M' : '%Y-%m-%d %H:%M')
+        return from unless finish
+        return "#{from}–#{finish.strftime('%H:%M')}" if finish.to_date == start.to_date
+
+        "#{from} – #{finish.strftime('%Y-%m-%d %H:%M')}"
+      end
+      private_class_method :span
+
+      # @param time [Time]
+      # @param tz [String] a Thunderbird +event_start_tz+: an Olson name,
+      #   +UTC+, a fixed +GMT±HHMM+, or +floating+.
+      # @return [Time, nil] +time+ on +tz+'s clock; +nil+ for +floating+,
+      #   which has no clock of its own, or a zone TZInfo doesn't know.
+      def self.in_zone(time, tz)
+        case tz
+        when '', 'floating' then nil
+        when 'UTC', 'Z' then time.getutc
+        when /\AGMT([+-]\d{2})(\d{2})\z/ then time.getlocal("#{Regexp.last_match(1)}:#{Regexp.last_match(2)}")
+        else TZInfo::Timezone.get(tz).to_local(time)
+        end
+      rescue TZInfo::InvalidTimezoneIdentifier
+        LOGGER.warn("not showing the event's own clock: unknown time zone #{tz}")
+        nil
+      end
+      private_class_method :in_zone
 
       # @return [Regexp] a bare +YYYY-MM-DD+ with no time component.
       DATE_ONLY = /\A\d{4}-\d{2}-\d{2}\z/
