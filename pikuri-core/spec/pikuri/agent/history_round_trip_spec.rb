@@ -266,6 +266,78 @@ RSpec.describe 'Pikuri::Agent history round trip' do
     end
   end
 
+  describe "a tool's extra" do
+    let(:handoff) { { 'handoff' => 'mailto:pikuri-extra@example.invalid' } }
+
+    let(:mail_tool) do
+      extra = handoff
+      Pikuri::Tool.new(name: 'mail', description: 'Hands a draft over.',
+                       parameters: Pikuri::Tool::Parameters.build { |p| p.required_string :to, 't' },
+                       execute: ->(to:) { Pikuri::Tool::Result.new(content: "Drafted to #{to}", summary: 'Drafted',
+                                                                   extra: extra) })
+    end
+
+    def run(captured)
+      transport = recording_transport(captured) do |llm|
+        llm.tool_call('mail', to: 'a@b.c')
+        llm.reply('Drafted.')
+        llm.reply('Still drafted.')
+      end
+      tool = mail_tool
+      agent = Pikuri::Agent.new(transport: transport, system_prompt: 'test agent') { |c| c.add_tool tool }
+      agent.run_loop(user_message: 'Mail a@b.c')
+      agent
+    end
+
+    it 'lands on the tool message of the export' do
+      agent = run([])
+
+      assert_equal [{}, {}, handoff, {}], agent.export_history.messages.map(&:extra)
+    ensure
+      agent&.close
+    end
+
+    it 'carries through a resume and back out again' do
+      agent = run([])
+      resumed = resume(agent, agent.export_history) { |c| c.add_tool mail_tool }
+
+      assert_equal handoff, resumed.export_history.messages[2].extra
+    ensure
+      resumed&.close
+    end
+
+    it 'stays on its own call, off one ruby_llm answers without running' do
+      transport = Pikuri::Testing.fake_transport do |llm|
+        llm.tool_call('mail', to: 'a@b.c')
+        llm.tool_batch(['mail', 'not an object']) # malformed: refused, never run
+        llm.reply('Done.')
+      end
+      tool = mail_tool
+      agent = Pikuri::Agent.new(transport: transport, system_prompt: 'test agent') { |c| c.add_tool tool }
+      agent.run_loop(user_message: 'Mail a@b.c twice')
+      tool_messages = agent.export_history.messages.select { |m| m.role == 'tool' }
+
+      assert_includes tool_messages.last.content, 'JSON object'
+      assert_equal [handoff, {}], tool_messages.map(&:extra)
+      assert_equal ['Drafted', nil], tool_messages.map(&:summary)
+    ensure
+      agent&.close
+    end
+
+    it 'never reaches the wire, before or after a resume' do
+      captured = []
+      agent = run(captured)
+      resumed = resume(agent, agent.export_history) { |c| c.add_tool mail_tool }
+      resumed.run_loop(user_message: 'Sure?')
+
+      bodies = captured.map(&:to_json)
+      assert bodies.last.include?('Drafted to a@b.c'), 'the resumed request should replay the tool message'
+      refute bodies.any? { |body| body.include?('pikuri-extra@') }
+    ensure
+      resumed&.close
+    end
+  end
+
   describe 'kinds' do
     it 'marks an injected reference block, distinguishing it from a typed turn' do
       transport = Pikuri::Testing.fake_transport { |llm| llm.reply('ok') }

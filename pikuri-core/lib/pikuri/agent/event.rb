@@ -107,9 +107,16 @@ module Pikuri
       # needs no assumption about call→result ordering. Both carry the
       # server's id, the one {History} stores.
       #
+      # +extra+ is the tool's data for the host ({Tool::Result}'s +== extra+),
+      # the same Hash {History::Message#extra} saves, so a host draws from it
+      # live as on replay; +{}+ for anything but a text {Tool::Result}.
+      #
       # Emitted by +after_tool_result+, and by {Agent#run_loop}'s
       # dangling-call repair (summary +"Interrupted"+).
-      ToolResult = Data.define(:tool_call_id, :name, :content, :summary)
+      ToolResult = Data.define(:tool_call_id, :name, :content, :summary, :extra) do
+        # @param extra [Hash{String => Object}] see above.
+        def initialize(extra: {}, **) = super
+      end
 
       # Provider-reported token usage for one assistant turn, off a
       # +RubyLLM::Message+'s +tokens+ block. Emitted by +after_message+ on

@@ -72,15 +72,15 @@ module Pikuri
       # wire needs it.
       Tokens = Data.define(:input, :output, :cached, :cache_creation, :thinking)
 
-      # One message. +id+ and +kind+ are pikuri's own and never reach a
-      # provider; everything else is what the model saw.
+      # One message. +id+, +kind+, +summary+ and +extra+ are pikuri's own and
+      # never reach a provider; everything else is what the model saw.
       #
       # +content+ is always a String (empty on a pure tool-call turn, which is
       # what ruby_llm stores); anything the model was *shown* beyond text is an
       # {Pikuri::Attachment} in +attachments+.
       Message = Data.define(
         :id, :role, :kind, :content, :attachments,
-        :tool_calls, :tool_call_id, :model_id, :thinking, :tokens, :summary
+        :tool_calls, :tool_call_id, :model_id, :thinking, :tokens, :summary, :extra
       ) do
         # @param id [String] see {History.mint_id}
         # @param role [String] +"user"+, +"assistant"+ or +"tool"+; never
@@ -99,8 +99,13 @@ module Pikuri
         #   kept because it was computed from structure the +content+ no
         #   longer holds, so nothing can recompute it on resume. +nil+ falls
         #   back to {Pikuri::Tool.describe_content}.
+        # @param extra [Hash{String => Object}] the host's own data, JSON with
+        #   String keys, local like {#id}: pikuri never reads it. Only a +tool+
+        #   message fills it, from its {Pikuri::Tool::Result}'s +extra+; a call
+        #   made inside a sub-agent leaves none here, since the child's messages
+        #   are not in its parent's history.
         def initialize(id:, role:, content:, kind: 'user', attachments: [], tool_calls: [],
-                       tool_call_id: nil, model_id: nil, thinking: nil, tokens: nil, summary: nil)
+                       tool_call_id: nil, model_id: nil, thinking: nil, tokens: nil, summary: nil, extra: {})
           super
         end
 
@@ -115,16 +120,17 @@ module Pikuri
         # @param id [String] see {History.mint_id}.
         # @param kind [String] one of {KINDS}.
         # @param summary [String, nil] see {Message#summary}.
+        # @param extra [Hash{String => Object}] see {Message#extra}.
         # @param tool_call_lines [Hash{String=>Hash}] display strings per call
         #   id, +{id => {display_name:, argument:}}+ — what {Agent} recorded as
         #   each call went out; an id it has nothing for stores +nil+s.
         # @return [Message]
-        def self.from_ruby_llm(msg, id:, kind: 'user', summary: nil, tool_call_lines: {})
+        def self.from_ruby_llm(msg, id:, kind: 'user', summary: nil, extra: {}, tool_call_lines: {})
           attachments = msg.attachments.map { |a| Pikuri::Attachment.from_ruby_llm(a) }
           t = msg.tokens
           new(
             id: id, role: msg.role.to_s, kind: kind, content: msg.content.to_s, attachments: attachments,
-            summary: summary,
+            summary: summary, extra: extra,
             # The server's call ids, not the ones ruby_llm mints per chat: a
             # restored call replays its +id+ on the wire, and anything else
             # would change the request bytes. See +D_history_wire_call_ids+.

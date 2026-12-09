@@ -58,6 +58,10 @@ most of tool design:
   the `Result`'s `content`, is what the model reads next.
 - **The `Result`'s `summary`** is read by *you*: it's the one-line
   status the terminal prints under the call.
+- **The `Result`'s `extra`**, empty unless you fill it, is read by
+  the app running pikuri, never by the model or the terminal: say,
+  the link a mail tool opened, which an app on your phone saves with
+  the conversation and shows as a button when you open it again.
 - **`trifecta_legs`** is read by pikuri, never by the model. It's
   how the tool tells the [trifecta detector](trifecta-detector.md)
   what it can reach.

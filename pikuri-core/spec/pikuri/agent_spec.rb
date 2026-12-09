@@ -688,6 +688,17 @@ RSpec.describe Pikuri::Agent do
                                                            content: '42', summary: 'Returned 2 bytes')
     end
 
+    it "forwards a tool's extra on ToolResult, and an empty one for a payload no Result carried" do
+      fake_chat.fire(:before_tool_call, tool_call)
+      fake_chat.fire(:after_tool_result,
+                     Pikuri::Tool::Result.new(content: 'ok', summary: 'Done', extra: { 'handoff' => 'mailto:a@b.c' }))
+      fake_chat.fire(:before_tool_call, tool_call)
+      fake_chat.fire(:after_tool_result, '42')
+
+      results = recorder.events.grep(Pikuri::Agent::Event::ToolResult)
+      assert_equal [{ 'handoff' => 'mailto:a@b.c' }, {}], results.map(&:extra)
+    end
+
     it 'forwards an attachment result as its text note, keeping the bytes off the listener stream' do
       image = RubyLLM::Attachment.new(StringIO.new('x' * 2048), filename: 'shot.png')
       fake_chat.fire(:before_tool_call, tool_call)

@@ -85,6 +85,44 @@ RSpec.describe Pikuri::Tool::Result do
     end
   end
 
+  describe 'extra' do
+    it 'defaults to an empty Hash, so a tool that writes none needs no change' do
+      assert_equal({}, described_class.new(content: 'x', summary: 'x').extra)
+    end
+
+    it 'keeps a deep-frozen copy, so nobody downstream changes what gets exported' do
+      handoff = { 'uri' => +'mailto:a@b.c' }
+      result = described_class.new(content: 'x', summary: 'x', extra: { 'handoff' => handoff, 'n' => [1, 2.5] })
+      handoff['uri'] << '?subject=changed'
+
+      assert_equal({ 'handoff' => { 'uri' => 'mailto:a@b.c' }, 'n' => [1, 2.5] }, result.extra)
+      assert result.extra.frozen?
+      assert result.extra['handoff'].frozen?
+      assert result.extra['handoff']['uri'].frozen?
+      assert result.extra['n'].frozen?
+    end
+
+    it 'refuses a Symbol key, which a reload would hand back as a String' do
+      err = assert_raises(ArgumentError) do
+        described_class.new(content: 'x', summary: 'x', extra: { 'outer' => { handoff: 'mailto:a@b.c' } })
+      end
+      assert_includes err.message, 'extra["outer"] key :handoff'
+    end
+
+    it 'refuses a value JSON would not hand back unchanged' do
+      [Time.now, :mailto, Float::NAN, Float::INFINITY].each do |value|
+        assert_raises(ArgumentError) { described_class.new(content: 'x', summary: 'x', extra: { 'v' => value }) }
+      end
+      assert_raises(ArgumentError) { described_class.new(content: 'x', summary: 'x', extra: [1]) }
+    end
+
+    it 'survives #with, which re-runs the checks' do
+      result = described_class.new(content: 'x', summary: 'x', extra: { 'k' => 'v' })
+
+      assert_equal({ 'k' => 'v' }, result.with(content: 'y').extra)
+    end
+  end
+
   describe 'an attachment observation' do
     let(:image) { Pikuri::Attachment.new(mime: 'image/png', filename: 'shot.png', bytes: 'png') }
 
@@ -107,6 +145,13 @@ RSpec.describe Pikuri::Tool::Result do
       assert_equal 'note', note
       assert_kind_of RubyLLM::Attachment, wire
       assert_equal ['png', 'shot.png'], [wire.content, wire.filename]
+    end
+
+    it 'refuses extra beside attachments, which the Array would carry to no one' do
+      err = assert_raises(ArgumentError) do
+        described_class.new(content: 'note', attachments: [image], summary: 'x', extra: { 'k' => 'v' })
+      end
+      assert_includes err.message, 'beside attachments'
     end
 
     it 'refuses a RubyLLM::Attachment, which may still be backed by a path or a URL' do

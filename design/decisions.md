@@ -21,6 +21,67 @@ what it already says.
 
 ---
 
+## D_message_extra — Why does a host's own data ride a message as an opaque Hash, rather than a typed field or the host's own file?
+
+**Context.** Puri Web, Puri's client for a phone, offers a tool's hand-off (a draft mail, an
+event) as a button the user taps, and a saved conversation replayed from its `History` must draw
+the button again. Its URI can't be recomputed: `thunderbird_mail_reply`'s carries the original's
+Message-ID, References and the identity it reached, read from Thunderbird's store during the
+call, which may have changed since. That is a summary's case ("Not persisting the strings in
+`History`" in `D_tool_summary_lines`), for data pikuri never reads.
+
+**Decision.** `extra`, a `Hash{String => Object}` on {Pikuri::Tool::Result},
+{Pikuri::Agent::Event::ToolResult} and {Pikuri::Agent::History::Message}, the road `summary`
+already travels, and local like `id` (`D_history_local_ids`): no provider sees it, no chrome
+renders it, pikuri reserves no key. A seam, not a feature (`D_gem_placement`): storing it and
+drawing from it are the host's. Only a tool result fills it; a writer for a user message
+(`ask(text, extra:)`, and the messages `Control::Interloper` injects) waits for a host that needs
+one, and an assistant message never gets one, its content being the model's.
+
+**Checked where a tool writes it.** `Result.new` refuses a non-String key or a value JSON would
+not hand back unchanged, and keeps a deep-frozen copy. A Symbol key works live and reads back a
+String after a reload, the live/replay drift `extra` exists to end; a `Time` turns into a String
+the same way, and a `NaN` makes a JSON writer raise. Frozen, since the event and the export
+share one Hash. A file's reader need only check for a Hash: a JSON object's keys are Strings
+already.
+
+**Refused beside attachments.** An attachment `Result` reaches `after_tool_result` as
+`Tool#to_ruby_llm_tool`'s `[content, *attachments]` Array (`D_tool_always_returns_result`), so
+its `extra` would vanish without a sound. A summary takes the same loss and gets away with it,
+since `describe_content` derives one; `extra` has no fallback, so a host's button would simply be
+missing. The ways to lift it, the day a tool needs both:
+
+- **An Array subclass carrying the `Result`.** ruby_llm 2.2 hands `after_tool_result` the very
+  object `execute` returned (`Chat#execute_tool_with_callbacks`), and `Tool.split_result` only
+  flattens it, so the `Result` reaches `Agent` intact. Undocumented, so a spec pins it. The lean,
+  as the one that pairs nothing.
+- **A callback `Agent` hands the wrapper**, as it hands `refusal:`, filing `extra` in
+  `@pending_tool_call` beside the summary: a second single-slot pairing, the one
+  `D_tool_summary_lines` refused for an attachment's summary.
+- **ruby_llm accepting a `Result`**, upstream or patched across every bump.
+
+**Alternatives rejected.**
+
+- **A typed `handoff` field.** pikuri would learn a host's concept (Puri's heads, the device a
+  hand-off goes to), and the next datum a host needs would be another pikuri change: the reason
+  an extra request parameter is opaque too (`D_opaque_request_params`).
+- **`summary` moved into `extra`.** `summary` is pikuri's own: every bundled tool writes one,
+  `Agent` derives one for an attachment and a repaired call, `Listener::Terminal` prints it, and
+  `Tool::Result` holds its rules. `extra` is for what pikuri never reads.
+- **The host's own file**, under any key it can get:
+  - **the call id**: the tool never sees its call's id, so it has nothing to file the URI under;
+  - **a hash of the result's content**, as Puri's `Places::Notebook` keys a place call's map: it
+    collides here, since `thunderbird_mail_compose` answers every draft with the same checklist;
+  - **the order of events**, pairing a side channel the tool wrote with the `Event::ToolResult`
+    that follows: a single-slot pairing outside pikuri, the kind `D_tool_summary_lines` refused.
+
+**Consequences.**
+
+- A hand-off made inside a sub-agent draws no button on replay: the child's messages are not in
+  its parent's history, as its summaries aren't.
+- A compactor that summarises a tool message away takes its `extra` with it; a message it keeps
+  gets its `extra` back, since `replace_compacted_history` goes through `restore_history`.
+
 ## D_no_calendar_attendees — Why can't `thunderbird_calendar_create` invite anyone?
 
 **Context.** {Pikuri::Thunderbird::CalendarCreate} writes an `.ics` and opens Thunderbird's

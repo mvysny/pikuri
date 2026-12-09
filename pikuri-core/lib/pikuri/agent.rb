@@ -455,7 +455,7 @@ module Pikuri
         meta = @message_meta[msg] || { id: History.mint_id, kind: 'user' }
         exported_msg = History::Message.from_ruby_llm(
           msg, id: meta[:id], kind: meta[:kind],
-               summary: meta[:summary], tool_call_lines: meta[:tool_calls] || {}
+               summary: meta[:summary], extra: meta.fetch(:extra, {}), tool_call_lines: meta[:tool_calls] || {}
         )
         meta[:thinking] ? exported_msg.with(thinking: meta[:thinking]) : exported_msg
       end
@@ -549,8 +549,8 @@ module Pikuri
       @message_meta = {}.compare_by_identity
       # The call ruby_llm is running right now, so +after_tool_result+ — which
       # receives the result *alone* — can name it, and so +after_message+ can
-      # put the summary on the +:tool+ message. A single slot, i.e. the
-      # ordering assumption, is valid only while +tool_concurrency+ stays off,
+      # put the summary and +extra+ on the +:tool+ message. A single slot, i.e.
+      # the ordering assumption, is valid only while +tool_concurrency+ stays off,
       # which {Pikuri::Tool}'s +== Sharing+ asks for on separate grounds. Turn
       # it on and the fix is ruby_llm's +tool_call.ruby_llm+ instrumenter
       # event, whose payload carries +tool_call+ and +result+ together —
@@ -559,9 +559,8 @@ module Pikuri
       @pending_tool_call = nil
 
       @chat.after_message do |msg|
-        # A +:tool+ message is the one the summary computed just above belongs to.
-        summary = @pending_tool_call[:summary] if msg.role == :tool && @pending_tool_call
-        track_message(msg, summary: summary)
+        pending = pending_tool_call_for(msg)
+        track_message(msg, summary: pending&.fetch(:summary), extra: pending&.fetch(:extra) || {})
         emit_after_message(msg)
         drain_interloper if tool_batch_complete?(msg)
       end
@@ -572,7 +571,7 @@ module Pikuri
         # Everything that leaves the agent names a call by the server's id,
         # the one {History} stores (+D_history_wire_call_ids+).
         call_id = tc.provider_call_id
-        @pending_tool_call = { tool_call_id: call_id, name: tc.name, summary: nil }
+        @pending_tool_call = { tool_call_id: call_id, name: tc.name, summary: nil, extra: {} }
         record_tool_call_lines(call_id, display_name: display_name, argument: argument)
         @listeners.on_event(Event::ToolCall.new(
                           tool_call_id: call_id, name: tc.name, arguments: tc.arguments,
@@ -583,10 +582,12 @@ module Pikuri
       @chat.after_tool_result do |result|
         pending = @pending_tool_call || {}
         summary = summarize_tool_result(result)
+        extra = result.is_a?(Tool::Result) ? result.extra : {}
         pending[:summary] = summary
+        pending[:extra] = extra
         @listeners.on_event(Event::ToolResult.new(
                           tool_call_id: pending[:tool_call_id], name: pending[:name],
-                          content: tool_result_content(result), summary: summary
+                          content: tool_result_content(result), summary: summary, extra: extra
                         ))
       end
 
@@ -626,7 +627,7 @@ module Pikuri
         keep = keep_thinking?(m.thinking, m.model_id, current_model)
         track_message(@chat.add_message(m.to_ruby_llm(keep_thinking: keep)),
                       kind: m.kind, id: m.id, thinking: (m.thinking unless keep),
-                      summary: m.summary, tool_calls: restored_tool_call_lines(m))
+                      summary: m.summary, extra: m.extra, tool_calls: restored_tool_call_lines(m))
       end
 
       last = repaired.messages.reverse.find { |m| m.role == 'assistant' && m.tokens }
@@ -953,13 +954,15 @@ module Pikuri
     # @param summary [String, nil] a +:tool+ message's display line (see
     #   {Pikuri::Tool::Result}); nothing can recompute one after the fact, so
     #   the export carries it.
+    # @param extra [Hash{String => Object}] a +:tool+ message's host data
+    #   ({History::Message#extra}), carried for the same reason.
     # @param tool_calls [Hash{String=>Hash}, nil] per-call display strings for
     #   an assistant turn, +{call_id => {display_name:, argument:}}+.
     # @return [RubyLLM::Message] +msg+, so call sites can wrap in place.
-    def track_message(msg, kind: 'user', id: nil, thinking: nil, summary: nil, tool_calls: nil)
+    def track_message(msg, kind: 'user', id: nil, thinking: nil, summary: nil, extra: {}, tool_calls: nil)
       unless msg.role == :system
         @message_meta[msg] = { id: id || History.mint_id, kind: kind, thinking: thinking,
-                               summary: summary, tool_calls: tool_calls }
+                               summary: summary, extra: extra, tool_calls: tool_calls }
       end
       msg
     end
@@ -1008,6 +1011,19 @@ module Pikuri
 
       (meta[:tool_calls] ||= {})[call_id] = { display_name: display_name, argument: argument }
       nil
+    end
+
+    # The pending call's slot, if +msg+ is the +:tool+ message answering it.
+    #
+    # By id, not just role: ruby_llm answers a call with malformed arguments
+    # without running it, so no +before_tool_call+ refills the slot, and the
+    # call before's summary and +extra+ (a hand-off's URI) would land on it.
+    #
+    # @param msg [RubyLLM::Message] as +after_message+ received it.
+    # @return [Hash, nil] the slot, or +nil+ when it belongs to another call.
+    def pending_tool_call_for(msg)
+      slot = @pending_tool_call
+      slot if msg.role == :tool && slot && slot[:tool_call_id] == msg.provider_call_id
     end
 
     # A {Pikuri::Tool} answers its own summary; everything else is derived. The
