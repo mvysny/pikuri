@@ -150,7 +150,9 @@ a CalDAV sync). The design invariant, locked in before any of it ships:
 > **pikuri-thunderbird performs no network egress and no autonomous send.**
 > Every outbound action is a hand-off to Thunderbird's own UI — a pre-filled
 > compose window (via a `mailto:` URI, or a staged draft `.eml` for a reply)
-> or an `.ics` import wizard — where the *human* reviews and commits. pikuri writes nothing to Thunderbird's stores
+> or an `.ics` import wizard — or, through a host's
+> {Pikuri::Thunderbird::Handoff}, to a mail or calendar app of the user's own
+> that shows the whole draft, where the *human* reviews and commits. pikuri writes nothing to Thunderbird's stores
 > and sends nothing itself. No send tool ever ships.
 >
 > **And no attachment ever ships.** The outbound surface carries only fields
@@ -279,8 +281,10 @@ every field so a description can't inject a second `VEVENT`), stages it where a
 snap-confined Thunderbird can read it ({Pikuri::Thunderbird::Profile#outbox_dir}),
 and hands it to TB's import wizard, where the human picks the destination
 calendar (local-vs-CalDAV = their no-egress-vs-egress choice) and confirms.
-All three outbound tools launch via the shared {Pikuri::Thunderbird::Launcher};
-each one's rationale is in its class yardoc.
+All three outbound tools hand their draft to a {Pikuri::Thunderbird::Handoff},
+which by default launches Thunderbird through the shared
+{Pikuri::Thunderbird::Launcher}, and which a host may replace to offer the draft
+elsewhere (`D_thunderbird_handoff`); each tool's rationale is in its class yardoc.
 
 ## Discovery
 

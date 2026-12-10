@@ -21,6 +21,36 @@ what it already says.
 
 ---
 
+## D_thunderbird_handoff — Why does an outbound tool hand its draft to a `Handoff` a host can replace, rather than launching Thunderbird itself?
+
+**Context.** Puri Web serves a phone from a box nobody sits at, where a Thunderbird window would
+open on a locked screen in another room. Its user sends from the phone's own Mail instead, yet the
+draft must stay pikuri's (the guard's verdict, a reply's recipients, identity and thread, derived
+from the mail answered), and the result must not tell the model a compose window opened.
+
+**Decision.** The three outbound tools build a `Handoff::Mail` or a `Handoff::Event` and hand it
+to a {Pikuri::Thunderbird::Handoff}, which `Extension.new(handoff:)` lets a host replace. The
+default opens Thunderbird, as before. A host's answers `opens_thunderbird?` false, and the tools
+then describe and report the draft as offered in the user's own app; what its `mail` and `event`
+return rides the result as `extra` (`D_message_extra`), for the host to draw its button from, live
+and replayed. A seam, not a feature (`D_gem_placement`): where the draft goes, and how it is
+drawn, are the host's.
+
+**It holds only while the user sees the whole draft before it leaves.** `OUTBOUND_LEGS` grades
+the tools `:human_reviewed` on that, so a host's hand-off must end in an app that shows every
+field it sends, as a phone's compose sheet does; one that sends on a tap is the send this gem
+never ships.
+
+**Alternatives rejected.**
+
+- **A host's `Launcher`.** The tool's description would still promise a Thunderbird window and
+  its result report one, and the model would send the user to look at a screen in another room.
+- **A URI per draft, built here.** A new mail and a reply have `mailto:` (RFC 6068), but an event
+  has no URI at all, so a host's scheme for one is its own vocabulary, which pikuri would have to
+  learn: the reason `extra` is opaque.
+- **The host wrapping the tools.** It would re-derive a reply's recipients and thread, the gem's
+  security work, or parse the result's text.
+
 ## D_message_extra — Why does a host's own data ride a message as an opaque Hash, rather than a typed field or the host's own file?
 
 **Context.** Puri Web, Puri's client for a phone, offers a tool's hand-off (a draft mail, an

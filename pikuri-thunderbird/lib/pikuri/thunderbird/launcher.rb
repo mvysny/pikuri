@@ -2,9 +2,9 @@
 
 module Pikuri
   module Thunderbird
-    # Detached launch of the user's Thunderbird — the shared mechanism behind
-    # the outbound tools. Given an argument Thunderbird understands on its
-    # command line, it opens it in the running instance:
+    # Detached launch of the user's Thunderbird, which {Handoff} opens each
+    # draft with. Given an argument Thunderbird understands on its command
+    # line, it opens it in the running instance:
     #
     #   Launcher.new.launch('mailto:a@x.com?body=hi')                 # compose window
     #   Launcher.new.launch('/…/pikuri-outbox/handoff-3f9c….eml')   # a draft, in a compose window

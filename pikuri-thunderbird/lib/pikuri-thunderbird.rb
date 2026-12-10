@@ -13,8 +13,8 @@ require 'pikuri-core'
 # agent wired with only these tools has private data + untrusted content
 # but *no egress leg* — the lethal trifecta is broken by construction, the
 # same model as +pikuri-briefing --with-mail+. Outbound actions (compose, reply,
-# create event) are opt-in and always human-gated hand-offs to Thunderbird's own
-# UI. Threat model: +design/architecture.md+; per-tool rationale: each class's yardoc.
+# create event) are opt-in and always human-gated hand-offs, to Thunderbird's own
+# UI or a host's {Pikuri::Thunderbird::Handoff}. Threat model: +design/architecture.md+; per-tool rationale: each class's yardoc.
 Pikuri::PROMPT_DIRS << File.expand_path('../prompts', __dir__)
 
 module Pikuri
@@ -38,8 +38,9 @@ module Pikuri
     #
     # +:human_reviewed+ rather than +:unreviewed+ because all four clauses of
     # the approver seat hold, and the load-bearing one is payload visibility:
-    # the human commits in Thunderbird's own compose window / import wizard, so
-    # what is on screen *is* what leaves, byte for byte. That is why these are
+    # the human commits in Thunderbird's own compose window / import wizard, or
+    # the app a host's {Handoff} offers the draft in, so what is on screen *is*
+    # what leaves, byte for byte. That is why these are
     # graded differently from a confirmer-gated shell command, where the human
     # approves a program whose output was never shown.
     #

@@ -56,12 +56,13 @@ RSpec.describe 'Thunderbird trifecta legs' do
     end
 
     it 'tags mail_compose as an approver-gated hand-off' do
-      tool = Pikuri::Thunderbird::MailCompose.new
+      tool = Pikuri::Thunderbird::MailCompose.new(handoff: Pikuri::Thunderbird::Handoff.new(profile: nil))
       assert_equal Pikuri::Thunderbird::OUTBOUND_LEGS, tool.trifecta_legs
     end
 
     it 'tags mail_reply as an approver-gated hand-off, as compose' do
-      tool = Pikuri::Thunderbird::MailReply.new(mail: Object.new, store: Object.new, profile: Object.new)
+      tool = Pikuri::Thunderbird::MailReply.new(mail: Object.new, store: Object.new, profile: Object.new,
+                                                handoff: Pikuri::Thunderbird::Handoff.new(profile: nil))
       assert_equal Pikuri::Thunderbird::OUTBOUND_LEGS, tool.trifecta_legs
     end
   end

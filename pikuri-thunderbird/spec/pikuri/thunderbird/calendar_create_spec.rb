@@ -21,7 +21,7 @@ describe Pikuri::Thunderbird::CalendarCreate do
       opened << arg
     end
     profile = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
-    Pikuri::Thunderbird::CalendarCreate.new(profile: profile, launcher: launcher)
+    Pikuri::Thunderbird::CalendarCreate.new(handoff: Pikuri::Thunderbird::Handoff.new(profile:, launcher:))
   end
 
   it 'stages an .ics under the outbox and hands off its path' do
@@ -63,6 +63,23 @@ describe Pikuri::Thunderbird::CalendarCreate do
       assert_empty @opened
       assert_match(/\AError: bad date/, out)
     end
+  end
+
+  it "tells a host's offered event as offered, handing it the parsed times" do
+    events = []
+    offer = Object.new
+    offer.define_singleton_method(:opens_thunderbird?) { false }
+    offer.define_singleton_method(:event) { |draft| events << draft and { 'handoff' => 'x' } }
+    t = Pikuri::Thunderbird::CalendarCreate.new(handoff: offer)
+    refute_match(/Thunderbird|wizard/, t.description)
+
+    result = t.run('title' => 'Dentist', 'start' => '2026-07-20 14:00', 'location' => 'Room 3')
+    assert_equal 'Offered to the user', result.summary
+    assert_equal({ 'handoff' => 'x' }, result.extra)
+    assert_match(/\AOffered the user this event/, result.to_s)
+    event = events.first
+    assert_equal ['Dentist', Time.utc(2026, 7, 20, 14), nil, false, 'Room 3'],
+                 [event.title, event.start, event.finish, event.all_day, event.location]
   end
 
   it 'turns a hand-off failure into an Error observation' do

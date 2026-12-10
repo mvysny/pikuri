@@ -83,7 +83,7 @@ describe Pikuri::Thunderbird::MailReply do
     'gloda:7' => rec('gloda:7', work)
   }
 
-  def with_tool
+  def with_tool(handoff: nil)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'prefs.js'), prefs)
       { 'imap.example.com' => work_mbox, 'imap.example-1.com' => personal_mbox }.each do |sub, bytes|
@@ -98,7 +98,8 @@ describe Pikuri::Thunderbird::MailReply do
       launched = @launched
       launcher = Object.new
       launcher.define_singleton_method(:launch) { |path| launched << path }
-      yield described_class.new(mail:, store: Pikuri::Thunderbird::MessageStore.new(profile:), profile:, launcher:),
+      yield described_class.new(mail:, store: Pikuri::Thunderbird::MessageStore.new(profile:), profile:,
+                                handoff: handoff || Pikuri::Thunderbird::Handoff.new(profile:, launcher:)),
             File.join(dir, 'pikuri-outbox')
     end
   end
@@ -124,6 +125,28 @@ describe Pikuri::Thunderbird::MailReply do
       assert_equal 'plan-3@lumo.example', d.in_reply_to
       assert_equal "Thursday works.\r\n\r\nOn 2026-11-22 14:10, Mira Koskinen wrote:\r\n> Thursday?\r\n>\r\n> Mira\r\n",
                    d.body.decoded.force_encoding('UTF-8')
+    end
+  end
+
+  it "hands a host's Handoff the whole reply, identity and thread included, and tells it as offered" do
+    drafts = []
+    offer = Object.new
+    offer.define_singleton_method(:opens_thunderbird?) { false }
+    offer.define_singleton_method(:mail) { |draft| drafts << draft and { 'handoff' => 'mailto:x' } }
+    with_tool(handoff: offer) do |tool, _|
+      refute_match(/hands a draft to Thunderbird/, tool.description)
+      result = tool.run('message_id' => 'plan-3@lumo.example', 'body' => 'Thursday works.')
+
+      assert_equal 'Reply offered to the user', result.summary
+      assert_equal({ 'handoff' => 'mailto:x' }, result.extra)
+      assert_match(/\AOffered the user this reply/, result.to_s)
+      assert_empty @launched
+      d = drafts.first
+      assert d.reply?
+      assert_equal Pikuri::Thunderbird::Accounts::Identity.new(email: 'me@example.com', name: 'Me Myself'), d.from
+      assert_equal [['mira@lumo.example'], [], 'Re: Plans'], [d.to, d.cc, d.subject]
+      assert_equal %w[plan-1@lumo.example plan-2@example.com plan-3@lumo.example], d.thread
+      assert_match(/\AThursday works\.\n\nOn 2026-11-22 14:10, Mira Koskinen wrote:\n> Thursday\?/, d.body)
     end
   end
 

@@ -71,7 +71,9 @@ module Pikuri
     # egress leg, not mere feature toggles.
     #
     # All are human-gated hand-offs — pikuri writes nothing to Thunderbird's
-    # stores and sends/imports nothing itself (+design/architecture.md+).
+    # stores and sends/imports nothing itself (+design/architecture.md+). Each
+    # goes to Thunderbird's window by default, or to a host's +handoff:+ that
+    # offers the draft in an app of the user's own elsewhere ({Handoff}).
     #
     # == One instance per agent
     #
@@ -154,6 +156,12 @@ module Pikuri
         When the user asks you to draft a reply or add an event, you prepare it and hand it off to Thunderbird, where the user reviews it and Sends or confirms it themselves — the user commits, never you. The hand-off may report that it changed or flagged something (a recipient dropped for the user to retype, or a warning that the user has never sent mail to a recipient's domain); relay any such flag to the user in plain language so they can double-check it out of band.
       USAGE
 
+      # @return [String] {OUTBOUND_USAGE} for a host's {Handoff} that offers
+      #   the draft in the user's own app.
+      OFFER_USAGE = <<~USAGE.chomp
+        When the user asks you to draft a reply or add an event, you prepare it and offer it to the user, who opens it in their own mail or calendar app and sends or adds it there themselves — the user commits, never you. The hand-off may report that it changed or flagged something (a recipient dropped for the user to retype, or a warning that the user has never sent mail to a recipient's domain); relay any such flag to the user in plain language so they can double-check it out of band.
+      USAGE
+
       # @param profile_dir [String, nil] explicit Thunderbird profile
       #   directory; +nil+ auto-discovers (snap then apt root).
       # @param cache_dir [String, nil] base dir for the snapshot copies;
@@ -174,12 +182,14 @@ module Pikuri
       #   +thunderbird_calendar_create+ tool (default +false+). Opt-in for the
       #   same reason; the event is still human-committed in Thunderbird's
       #   import wizard.
+      # @param handoff [Handoff, nil] where the outbound tools' drafts go; nil
+      #   opens them in this machine's Thunderbird
       # @raise [ArgumentError] on a surface name outside {SURFACES} — a typo
       #   there would silently drop a surface the host asked for, and a
       #   *narrower* pool than intended is exactly the failure nobody notices.
       # @return [Extension]
       def initialize(profile_dir: nil, cache_dir: nil, surfaces: SURFACES,
-                     allow_compose_mail: false, allow_create_calendar_event: false)
+                     allow_compose_mail: false, allow_create_calendar_event: false, handoff: nil)
         @surfaces = surfaces.map(&:to_sym).uniq
         unknown = @surfaces - SURFACES
         unless unknown.empty?
@@ -191,6 +201,7 @@ module Pikuri
         @cache_base = cache_dir || Paths.new_temp.to_s
         @allow_compose_mail = allow_compose_mail
         @allow_create_calendar_event = allow_create_calendar_event
+        @handoff = handoff
         # The surfaces #configure actually wired — a *subset* of @surfaces,
         # since a requested surface still needs its store to exist. Drives
         # both #mail_wired? and which usage paragraphs are contributed, so
@@ -218,9 +229,10 @@ module Pikuri
         # contacts resolver, when present, powers the recipient-novelty warn
         # and is nil otherwise. Reply rides compose's flag but needs the mail
         # tools: only a search hands the model a message id to answer.
-        c.add_tool MailCompose.new(backend: contacts) if @allow_compose_mail
-        c.add_tool MailReply.new(mail:, store:, profile:, contacts:) if @allow_compose_mail && mail
-        c.add_tool CalendarCreate.new(profile: profile) if @allow_create_calendar_event
+        handoff = @handoff || Handoff.new(profile:)
+        c.add_tool MailCompose.new(backend: contacts, handoff:) if @allow_compose_mail
+        c.add_tool MailReply.new(mail:, store:, profile:, contacts:, handoff:) if @allow_compose_mail && mail
+        c.add_tool CalendarCreate.new(handoff:) if @allow_create_calendar_event
         nil
       end
 
@@ -243,8 +255,8 @@ module Pikuri
 
       # The Thunderbird usage guidance, in one +<thunderbird_usage>+ block: a
       # {SURFACE_USAGE} paragraph per surface actually wired, then
-      # {INBOUND_USAGE} if any of them were, then {OUTBOUND_USAGE} when an
-      # +allow_+ flag is set. Empty on a Thunderbird-less host, and — since
+      # {INBOUND_USAGE} if any of them were, then {OUTBOUND_USAGE}, or
+      # {OFFER_USAGE} for a host's {Handoff}, when an +allow_+ flag is set. Empty on a Thunderbird-less host, and — since
       # it reads the *wired* set — never describes a surface whose tools were
       # narrowed away or whose store was missing.
       #
@@ -252,7 +264,9 @@ module Pikuri
       def system_prompt_snippets
         parts = SURFACES.filter_map { |s| SURFACE_USAGE[s] if @wired.include?(s) }
         parts << INBOUND_USAGE unless parts.empty?
-        parts << OUTBOUND_USAGE if @allow_compose_mail || @allow_create_calendar_event
+        if @allow_compose_mail || @allow_create_calendar_event
+          parts << (@handoff.nil? || @handoff.opens_thunderbird? ? OUTBOUND_USAGE : OFFER_USAGE)
+        end
         return [] if parts.empty?
 
         ["<thunderbird_usage>\n#{parts.join("\n\n")}\n</thunderbird_usage>"]

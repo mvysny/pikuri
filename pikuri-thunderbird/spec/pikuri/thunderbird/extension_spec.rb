@@ -285,6 +285,26 @@ describe Pikuri::Thunderbird::Extension do
     end
   end
 
+  it "hands a host's Handoff to every outbound tool, and its paragraph offers rather than opens Thunderbird" do
+    Dir.mktmpdir do |dir|
+      write_gloda(dir)
+      Dir.mktmpdir do |cache|
+        offer = Object.new
+        offer.define_singleton_method(:opens_thunderbird?) { false }
+        c = FakeConfigurator.new
+        ext = Extension.new(profile_dir: dir, cache_dir: cache, allow_compose_mail: true,
+                            allow_create_calendar_event: true, handoff: offer)
+        ext.configure(c)
+        outbound = c.tools.select { _1.name.match?(/compose|reply|create/) }
+        assert_equal 3, outbound.size
+        outbound.each { assert_same offer, _1.instance_variable_get(:@handoff), _1.name }
+        snippet = ext.system_prompt_snippets.first
+        assert_match(/offer it to the user/, snippet)
+        refute_match(/hand it off to Thunderbird/, snippet)
+      end
+    end
+  end
+
   it 'contributes no snippet when Thunderbird is not installed' do
     skip 'a real Thunderbird root exists on this host' if Pikuri::Thunderbird::Profile.discover
     Dir.mktmpdir do |cache|

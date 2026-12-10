@@ -19,6 +19,7 @@ march on.
 
 ## [Unreleased]
 
+- Add `Pikuri::Thunderbird::Handoff`, where the outbound tools hand their draft instead of the `Launcher`: the default opens Thunderbird as before, and a host's, passed as `Extension.new(handoff:)`, offers it in an app of the user's own, the tools then saying so and saving its `extra` with their result (`D_thunderbird_handoff`).
 - Add `thunderbird_mail_reply` (`Pikuri::Thunderbird::MailReply`), wired with `allow_compose_mail:` beside the mail tools: it opens a threaded, quoted reply as a draft in Thunderbird, from the address the message reached, its recipients taken from the message rather than the model.
 - Add `extra`, a host-owned `Hash{String => Object}` on `Pikuri::Tool::Result`, `Pikuri::Agent::Event::ToolResult` and `Pikuri::Agent::History::Message`: a tool fills it, the event carries it live and the export saves it, while no provider sees it and pikuri never reads it (`D_message_extra`).
 - Fix `Pikuri::Agent` exporting the previous call's summary on the tool message of a call with malformed arguments, which ruby_llm answers without running it, so a replayed transcript showed the earlier call's status under the refused one.
