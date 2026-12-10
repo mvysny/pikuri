@@ -18,7 +18,12 @@ module Pikuri
     # call's result as +extra+ (+D_message_extra+), for the host to draw the
     # button from, live and replayed. Wherever it offers the draft, the user
     # must see all of it before it leaves: {OUTBOUND_LEGS} grades the tools
-    # +:human_reviewed+ on that. See +D_thunderbird_handoff+.
+    # +:human_reviewed+ on that. And it builds what it offers through the
+    # format's builder here, {MailtoUri} or {IcsEvent}, since a draft's text
+    # is not escaped for any format, and that escaping is the injection
+    # defense. Only a {Launcher::Error} comes back to the model as an
+    # +Error:+; anything else a host's raises is a bug, and propagates. See
+    # +D_thunderbird_handoff+.
     #
     # == Why a reply is a staged draft, not a +mailto:+
     #
@@ -29,7 +34,11 @@ module Pikuri
     # as a quote (+design/architecture.md+ § "Hand-off mechanics").
     class Handoff
       # A mail to open as a draft: a new one, or a reply when +thread+ names
-      # the mail it answers. Every field is vetted already ({ComposeGuard}).
+      # the mail it answers. Its recipients, subject and the model's text
+      # passed {ComposeGuard}; a reply's quote is the original's, as in any
+      # mail app's reply; and +thread+ keeps only what
+      # {ReplyDraft.references} lets through, whoever builds it. None of it
+      # is escaped for a format.
       #
       # @!attribute [r] to
       #   @return [Array<String>] recipient addresses; empty, and the user types one
@@ -50,14 +59,17 @@ module Pikuri
       Mail = Data.define(:to, :body, :from, :cc, :bcc, :subject, :thread) do
         # @return [Handoff::Mail]
         def initialize(to:, body:, from: nil, cc: [], bcc: [], subject: nil, thread: [])
-          super
+          super(to:, body:, from:, cc:, bcc:, subject:, thread: ReplyDraft.references(thread))
         end
 
         # @return [Boolean] whether it answers a mail
         def reply? = !thread.empty?
       end
 
-      # An event to add to a calendar the user picks.
+      # An event to add to a calendar the user picks. Its text is the model's
+      # own, unvetted and unescaped: a newline in +description+ is a newline,
+      # which in a hand-built +.ics+ would let it inject an +ATTENDEE+ or a
+      # second +VEVENT+. {IcsEvent} escapes it.
       #
       # @!attribute [r] title
       #   @return [String]

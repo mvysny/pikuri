@@ -35,6 +35,13 @@ describe Pikuri::Thunderbird::Handoff do
     end
   end
 
+  it "keeps only a reply's well-formed Message-IDs, whichever Handoff gets it" do
+    chain = (1..30).map { "m#{_1}@x" }
+    mail = Pikuri::Thunderbird::Handoff::Mail.new(to: [], body: '',
+                                                  thread: ["evil\r\nBcc: e@x", *chain, 'm30@x', 'no-at-sign'])
+    assert_equal ['m1@x', *chain.last(19)], mail.thread
+  end
+
   it "opens an event as a staged .ics in Thunderbird's import wizard" do
     Dir.mktmpdir do |dir|
       start = Time.utc(2026, 7, 20, 14)

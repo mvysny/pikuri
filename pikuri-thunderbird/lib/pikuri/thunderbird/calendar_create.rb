@@ -98,9 +98,14 @@ module Pikuri
       #   — the wizard, not pikuri, imports it), its +extra+ the {Handoff}'s,
       #   or {Pikuri::Tool::Result.error}.
       def create(title:, start:, finish:, all_day:, location:, description:)
-        start_t = DateHelpers.parse_time(start) or
-          return Pikuri::Tool::Result.error('a start date/time is required.')
-        finish_t = DateHelpers.parse_time(finish)
+        # Only the parse: an ArgumentError out of a host's Handoff is its bug, not a bad date.
+        begin
+          start_t = DateHelpers.parse_time(start) or
+            return Pikuri::Tool::Result.error('a start date/time is required.')
+          finish_t = DateHelpers.parse_time(finish)
+        rescue ArgumentError => e
+          return Pikuri::Tool::Result.error("bad date (#{e.message}).")
+        end
 
         extra = @handoff.event(Handoff::Event.new(title:, start: start_t, finish: finish_t, all_day:,
                                                   location:, description:))
@@ -109,8 +114,6 @@ module Pikuri
         else
           Pikuri::Tool::Result.new(content: OFFER_CHECKLIST, summary: 'Offered to the user', extra:)
         end
-      rescue ArgumentError => e
-        Pikuri::Tool::Result.error("bad date (#{e.message}).")
       rescue Launcher::Error => e
         Pikuri::Tool::Result.error("#{e.message}")
       end

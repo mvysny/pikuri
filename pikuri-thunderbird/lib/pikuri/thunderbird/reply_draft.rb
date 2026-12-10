@@ -59,8 +59,7 @@ module Pikuri
         message.to = to unless to.empty?
         message.cc = cc unless cc.empty?
         message.subject = subject.gsub(/[[:cntrl:]]/, ' ') if subject
-        ids = thread.grep(MESSAGE_ID).uniq
-        ids = [ids.first, *ids.last(MAX_REFERENCES - 1)] if ids.size > MAX_REFERENCES
+        ids = references(thread)
         unless ids.empty?
           message.in_reply_to = "<#{ids.last}>"
           message.references = ids.map { "<#{_1}>" }
@@ -68,6 +67,20 @@ module Pikuri
         message['X-Unsent'] = '1'
         "#{message.header.encoded}MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n" \
           "Content-Transfer-Encoding: base64\r\n\r\n#{[body.gsub(/\r?\n/, "\r\n")].pack('m').gsub("\n", "\r\n")}"
+      end
+
+      # The Message-IDs a reply may thread on: each well-formed one
+      # ({MESSAGE_ID}) once, a chain longer than {MAX_REFERENCES} cut to its
+      # first and latest. The original's sender wrote them, so whatever
+      # carries them out, an +.eml+ here or a host's +mailto:+, gets only these:
+      #
+      #   ReplyDraft.references(["a@x", "evil\r\nBcc: e@x", 'a@x', 'b@x'])  # => ["a@x", "b@x"]
+      #
+      # @param ids [Array<String>] Message-IDs without brackets, oldest first.
+      # @return [Array<String>]
+      def self.references(ids)
+        ids = ids.grep(MESSAGE_ID).uniq
+        ids.size > MAX_REFERENCES ? [ids.first, *ids.last(MAX_REFERENCES - 1)] : ids
       end
 
       # The original's text as a reply quotes it: an attribution line, then

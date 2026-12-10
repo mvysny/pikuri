@@ -147,6 +147,10 @@ describe Pikuri::Thunderbird::MailReply do
       assert_equal [['mira@lumo.example'], [], 'Re: Plans'], [d.to, d.cc, d.subject]
       assert_equal %w[plan-1@lumo.example plan-2@example.com plan-3@lumo.example], d.thread
       assert_match(/\AThursday works\.\n\nOn 2026-11-22 14:10, Mira Koskinen wrote:\n> Thursday\?/, d.body)
+
+      refused = tool.run('message_id' => 'mine@example.com', 'body' => 'Hi').to_s
+      assert_match(/reply from their own mail app/, refused)
+      refute_match(/reply in Thunderbird/, refused)
     end
   end
 

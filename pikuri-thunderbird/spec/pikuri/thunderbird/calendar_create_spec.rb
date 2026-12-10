@@ -82,6 +82,14 @@ describe Pikuri::Thunderbird::CalendarCreate do
                  [event.title, event.start, event.finish, event.all_day, event.location]
   end
 
+  it "lets an ArgumentError out of a host's Handoff through, rather than calling it a bad date" do
+    offer = Object.new
+    offer.define_singleton_method(:opens_thunderbird?) { false }
+    offer.define_singleton_method(:event) { |_draft| raise ArgumentError, 'a bug in the host' }
+    t = Pikuri::Thunderbird::CalendarCreate.new(handoff: offer)
+    assert_raises(ArgumentError) { t.run('title' => 'Dentist', 'start' => '2026-07-20 14:00') }
+  end
+
   it 'turns a hand-off failure into an Error observation' do
     Dir.mktmpdir do |dir|
       out = tool(dir, raising: true).run('title' => 'x', 'start' => '2026-07-20 14:00').to_s

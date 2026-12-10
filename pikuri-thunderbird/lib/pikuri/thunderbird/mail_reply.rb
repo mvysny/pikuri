@@ -56,6 +56,11 @@ module Pikuri
       # @return [String] ends every refusal: what the model can offer instead.
       ELSEWHERE = 'so a reply can\'t be prepared here. Ask the user to reply in Thunderbird, or compose a new message.'
 
+      # @return [String] {ELSEWHERE} for a host's {Handoff}, whose user is away
+      #   from the screen Thunderbird runs on.
+      OFFER_ELSEWHERE = 'so a reply can\'t be prepared here. Ask the user to reply from their own mail app, or ' \
+                        'compose a new message.'
+
       # @return [String] the description's Usage bullets, whichever {Handoff}.
       USAGE = <<~USAGE
         Usage:
@@ -117,13 +122,13 @@ module Pikuri
         why = refusal(rec) and return Pikuri::Tool::Result.error(why)
 
         raw = @store.raw_message(message_id: rec[:message_id], folder_uris: rec[:folder_uris]) or
-          return Pikuri::Tool::Result.error("this message is no longer stored on this computer, #{ELSEWHERE}")
+          return Pikuri::Tool::Result.error("this message is no longer stored on this computer, #{elsewhere}")
         original = ::Mail.new(raw[/\A.*?\r?\n\r?\n/m] || raw)
         accounts = Accounts.read(@profile)
         mine = accounts.identities.map { _1.email.downcase }
         from = addresses(original, 'From')
         if from.any? { mine.include?(_1.downcase) }
-          return Pikuri::Tool::Result.error("this message is from the user, #{ELSEWHERE}")
+          return Pikuri::Tool::Result.error("this message is from the user, #{elsewhere}")
         end
 
         to = addresses(original, 'Reply-To').then { _1.empty? ? from : _1 }
@@ -150,11 +155,15 @@ module Pikuri
       # @return [String, nil] why this message can't be answered from here.
       def refusal(rec)
         if !rec[:downloaded]
-          "Thunderbird has only this message's headers, #{ELSEWHERE}"
+          "Thunderbird has only this message's headers, #{elsewhere}"
         elsif rec[:message_id].start_with?('gloda:')
-          "this message has no Message-ID to thread a reply to, #{ELSEWHERE}"
+          "this message has no Message-ID to thread a reply to, #{elsewhere}"
         end
       end
+
+      # @return [String] what ends a refusal: {ELSEWHERE}, or for a host's
+      #   {Handoff} {OFFER_ELSEWHERE}.
+      def elsewhere = @handoff.opens_thunderbird? ? ELSEWHERE : OFFER_ELSEWHERE
 
       # @param header [Mail::Message] the original's headers.
       # @param name [String] an address header.
@@ -181,7 +190,7 @@ module Pikuri
       end
 
       # @return [Array<String>] the original's own thread, oldest first: its
-      #   +References+, else its +In-Reply-To+. {ReplyDraft} drops a malformed id.
+      #   +References+, else its +In-Reply-To+. {Handoff::Mail} drops a malformed id.
       def chain(header)
         %w[References In-Reply-To].each do |name|
           ids = header.header[name]&.value.to_s.scan(/<([^<>\s]+)>/).flatten
