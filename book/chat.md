@@ -1,3 +1,6 @@
+---
+nav_order: 30
+---
 # Your first conversation
 
 By the end of this chapter you'll have a working privacy-first

@@ -1,3 +1,6 @@
+---
+nav_order: 90
+---
 # Measuring the trifecta: what the detector can and can't tell you
 
 Every binary in this book has been printing something you were

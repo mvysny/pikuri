@@ -1,3 +1,7 @@
+---
+nav_order: 10
+permalink: /
+---
 # The pikuri guide
 
 A short, sequential book on pikuri. Each chapter builds on the
@@ -6,7 +10,7 @@ vocabulary the previous one established, so reading order matters
 
 **This page is the running order.** Chapters are named, not
 numbered: the files are `security.md`, `chat.md`, and so on, and
-the sequence lives here and nowhere else. So a chapter can be
+the sequence lives here; the site's sidebar follows it. So a chapter can be
 added or moved without renaming files or rewriting every
 cross-reference — chapters refer to each other by name ("the
 security chapter"), which stays true whatever position they end

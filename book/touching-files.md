@@ -1,3 +1,6 @@
+---
+nav_order: 50
+---
 # Touching files: the workspace and the confirmer
 
 So far every tool has answered a question: a sum, a search, a page.

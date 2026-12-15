@@ -1,3 +1,6 @@
+---
+nav_order: 80
+---
 # Security: picking a defense for your harness
 
 This is the chapter the reassurance on every chapter so far has

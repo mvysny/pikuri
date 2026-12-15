@@ -1,0 +1,13 @@
+source 'https://rubygems.org'
+
+# The book's site, and nothing else: .github/workflows/book.yml builds it
+# from here. A bundle of its own, outside the root one, so no pikuri gem
+# depends on a docs gem and `rake check` never installs one.
+# book/_config.yml says why the site is built this way.
+gem 'jekyll', '~> 4.4'
+gem 'just-the-docs', '~> 0.12'
+
+# GitHub's own plugins, which keep the chapters plain Markdown that reads
+# on GitHub too; book/_config.yml wires them.
+gem 'jekyll-relative-links', '~> 0.9'
+gem 'jekyll-titles-from-headings', '~> 0.6'

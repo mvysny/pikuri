@@ -1,3 +1,6 @@
+---
+nav_order: 70
+---
 # Recall: searching the index your desktop keeps
 
 By the end of this chapter you'll have an agent that briefs you on a

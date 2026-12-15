@@ -1,13 +1,47 @@
 # The book as a site, https://mvysny.github.io/pikuri/, built from these
-# chapters by .github/workflows/book.yml with GitHub's own Jekyll. GitHub's
-# plugins make README.md the front page and turn each `chat.md` link into
-# `chat.html`, so the chapters stay plain Markdown that reads on GitHub too.
-# Two things that plugin can't do: a link whose text wraps a line stays a
-# `.md` link on the site, and one into the repo outside book/ has nothing to
-# point at — so a chapter keeps each link's text on one line, and links a
-# repo file by its full github.com URL.
+# chapters by .github/workflows/book.yml with Jekyll and the Just the Docs
+# theme, for its sidebar and its search. GitHub's own build can't run that
+# theme, so the book carries book/Gemfile: a bundle of its own, outside the
+# root one, which no pikuri gem and no `rake check` ever installs.
 #
-# Not mdBook, the tool built for this: its SUMMARY.md would be a second copy
-# of the running order, which lives in README.md and nowhere else.
+# README.md is the front page by its `permalink`. The plugins are GitHub's
+# own, and keep the chapters plain Markdown that reads on GitHub too: a
+# chapter's first heading becomes its title, and each `chat.md` link
+# `chat.html`. Two things that last plugin can't do: a link whose text wraps
+# a line stays a `.md` link on the site, and one into the repo outside book/
+# has nothing to point at — so a chapter keeps each link's text on one line,
+# and links a repo file by its full github.com URL.
+#
+# The sidebar's order is each page's `nav_order`, in tens so that a new
+# chapter fits between two without renumbering. That is a second copy of
+# README.md's running order, which stays the one a change starts from: a
+# copy the book took once its order had settled, for the sidebar's sake. The
+# same copy, mdBook's SUMMARY.md, kept the book off mdBook while the order
+# still moved.
+#
+# The site loads nothing from any other host, so that a page about privacy
+# tells no third party who read it: no `ga_tracking`, no `mermaid`, and the
+# search index is the site's own file.
 title: The pikuri guide
-theme: jekyll-theme-primer
+theme: just-the-docs
+plugins:
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+aux_links:
+  pikuri on GitHub: https://github.com/mvysny/pikuri
+nav_external_links:
+  - title: "Book 2: the workshop"
+    url: https://github.com/mvysny/pikuri-workshop/blob/master/book/README.md
+
+gh_edit_link: true
+gh_edit_link_text: This page's source on GitHub
+gh_edit_repository: https://github.com/mvysny/pikuri
+gh_edit_branch: master
+gh_edit_source: book
+gh_edit_view_mode: tree

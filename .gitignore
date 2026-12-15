@@ -1,5 +1,10 @@
 /.bundle/
 /vendor/bundle/
+
+# The book's site build (book/Gemfile): its gems, caches and output.
+/book/vendor/
+/book/.jekyll-cache/
+/book/_site/
 .yardoc/
 doc/
 

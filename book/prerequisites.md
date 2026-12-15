@@ -1,3 +1,6 @@
+---
+nav_order: 20
+---
 # Prerequisites
 
 This chapter is the one-time machine setup: Ruby, the pikuri

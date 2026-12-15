@@ -1,3 +1,6 @@
+---
+nav_order: 100
+---
 # The secretary: all three legs, on purpose
 
 Every binary so far has held at most two legs of the trifecta, and

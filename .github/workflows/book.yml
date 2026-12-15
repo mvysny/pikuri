@@ -1,10 +1,11 @@
 name: Book
 
-# Publishes book/ to https://mvysny.github.io/pikuri/ with GitHub's own Jekyll:
-# the github-pages gem and its plugins, no Gemfile of ours. Pages serves a
-# branch only from its root or /docs, so the site is built here from book/ and
-# deployed as an artifact; no gh-pages branch exists. The repo's Pages source
-# is "GitHub Actions". book/_config.yml says what the chapters owe the build.
+# Publishes book/ to https://mvysny.github.io/pikuri/ with Jekyll and the Just
+# the Docs theme, from book/Gemfile's own bundle, which no pikuri gem and no
+# `rake check` ever installs. Pages serves a branch only from its root or
+# /docs, so the site is built here from book/ and deployed as an artifact; no
+# gh-pages branch exists. The repo's Pages source is "GitHub Actions".
+# book/_config.yml says what the chapters owe the build.
 on:
   push:
     branches: [master]
@@ -24,14 +25,26 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: book
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v6
-      - uses: actions/jekyll-build-pages@v1
+      # 3.3, the Ruby the build was tried on: Liquid 4 needs bigdecimal from
+      # the bundle on 3.4 and later, which book/Gemfile doesn't name yet.
+      - uses: ruby/setup-ruby@v1
         with:
-          source: ./book
-          destination: ./_site
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: book
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
+        env:
+          JEKYLL_ENV: production
       - uses: actions/upload-pages-artifact@v5
+        with:
+          path: book/_site
 
   deploy:
     needs: build

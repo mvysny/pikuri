@@ -1,3 +1,6 @@
+---
+nav_order: 110
+---
 # Apps built on pikuri
 
 > **The book's coda.** The guide ends where pikuri's solid ground

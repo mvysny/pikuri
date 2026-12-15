@@ -1,3 +1,6 @@
+---
+nav_order: 60
+---
 # Sub-agents
 
 This chapter introduces exactly one new concept on top of the

@@ -1,3 +1,6 @@
+---
+nav_order: 40
+---
 # Designing a tool: the calculator
 
 The [first conversation](chat.md) ended with an agent calling tools
