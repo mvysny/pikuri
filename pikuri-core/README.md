@@ -58,7 +58,7 @@ handling, and cancellation.
 
 ## Further reading
 
-- **Narrative walkthrough:** [the first-conversation chapter of the pikuri guide](../book/chat.md)
+- **Narrative walkthrough:** [the first-conversation chapter of the pikuri guide](https://mvysny.github.io/pikuri/chat.html)
   — install llama.cpp, start the server, run `pikuri-chat`, the
   agentic loop, and the tools `pikuri-chat` wires.
 - **API reference:** browse the YARD docs at

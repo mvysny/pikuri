@@ -62,7 +62,7 @@ c.add_tool Pikuri::Web::Search.build(snippets_only: true,
 
 ## Further reading
 
-- [The first-conversation chapter](../book/chat.md) — the tools in a
+- [The first-conversation chapter](https://mvysny.github.io/pikuri/chat.html) — the tools in a
   working chat agent, and each search provider's privacy posture.
-- [The sub-agents chapter](../book/subagents.md) — keeping these
+- [The sub-agents chapter](https://mvysny.github.io/pikuri/subagents.html) — keeping these
   tools off an agent that reads your files, behind a `RESEARCHER`.

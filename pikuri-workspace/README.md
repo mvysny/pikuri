@@ -20,7 +20,7 @@ Self-contained "operate on a directory tree" toolkit:
 
 Demo binary: `bin/pikuri-files`, an agent working in one folder that
 shows you every change as a diff before it lands. Walk-through: the
-[touching-files chapter](../book/touching-files.md).
+[touching-files chapter](https://mvysny.github.io/pikuri/touching-files.html).
 
 No shell execution — `Pikuri::Code::Bash` ships in
 [`pikuri-code`](https://github.com/mvysny/pikuri-workshop/blob/master/pikuri-code/README.md) on top of these.

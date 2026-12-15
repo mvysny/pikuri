@@ -1,0 +1,44 @@
+name: Book
+
+# Publishes book/ to https://mvysny.github.io/pikuri/ with GitHub's own Jekyll:
+# the github-pages gem and its plugins, no Gemfile of ours. Pages serves a
+# branch only from its root or /docs, so the site is built here from book/ and
+# deployed as an artifact; no gh-pages branch exists. The repo's Pages source
+# is "GitHub Actions". book/_config.yml says what the chapters owe the build.
+on:
+  push:
+    branches: [master]
+    paths: ['book/**', '.github/workflows/book.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits rather than cutting one short.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./book
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

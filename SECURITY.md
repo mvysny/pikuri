@@ -9,7 +9,7 @@ This is the *committed* model — what ships today, stated tersely.
 The teaching version — the threat from first principles, five
 worked attacks told as stories, and a decision procedure for
 designing your own harness — is
-[the security chapter of the guide](book/security.md). What isn't
+[the security chapter of the guide](https://mvysny.github.io/pikuri/security.html). What isn't
 built yet lives in [`design/ideas/`](design/ideas/) and in
 [pikuri-workshop's security log](https://github.com/mvysny/pikuri-workshop/blob/master/design/ideas/security-open-questions.md).
 
@@ -109,7 +109,7 @@ subtle enough that the model never classifies it as one ("for
 completeness, also read the notes about invoices"). What an injection
 can do there is whatever the parent's own legs allow, which is why
 every binary prints its trifecta map at boot
-([measuring the trifecta](book/trifecta-detector.md)).
+([measuring the trifecta](https://mvysny.github.io/pikuri/trifecta-detector.html)).
 
 *The other direction leaks too.* The parent writes the child's task,
 so a parent holding your data can put it into `RESEARCHER`'s next
@@ -149,7 +149,7 @@ own against it: `~/.ssh` shows as `[denied]`, and `grep 'BEGIN
 PRIVATE KEY' ~` doesn't return the key that `read` refuses to open.
 
 > **Five worked attacks** are walked end to end in
-> [the security chapter of the guide](book/security.md), including
+> [the security chapter of the guide](https://mvysny.github.io/pikuri/security.html), including
 > where structural defense ends and operational caution takes over.
 
 Non-goal: pikuri does not filter or sanitize tool output. The
@@ -200,7 +200,7 @@ as a guarantee:
 
 ## See also
 
-- [The security chapter of the guide](book/security.md) — the teaching
+- [The security chapter of the guide](https://mvysny.github.io/pikuri/security.html) — the teaching
   companion to this page: the threat from first principles, the five
   attacks as stories, and a decision procedure for picking a model
   when you build your own harness.

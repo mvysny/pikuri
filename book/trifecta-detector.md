@@ -2,8 +2,8 @@
 
 Every binary in this book has been printing something you were
 never told how to read. Here it is, from the very first
-`pikuri-chat` run back in the [first-conversation
-chapter](chat.md):
+`pikuri-chat` run back in the
+[first-conversation chapter](chat.md):
 
 ```
 Trifecta: pikuri-chat — 2 of 3 legs (untrusted, egress); no private leg found.
@@ -819,8 +819,8 @@ evidence, never as a certificate.
 
 ## What's next
 
-Briefing with mail had two legs and stayed silent. [The
-secretary](secretary.md) holds all three on purpose, a personal
+Briefing with mail had two legs and stayed silent.
+[The secretary](secretary.md) holds all three on purpose, a personal
 assistant over your documents, mail, calendar and the web, and its
 map reads soft: untrusted at full strength, private everywhere, and
 every way out either shown to you before it leaves or aimed where no

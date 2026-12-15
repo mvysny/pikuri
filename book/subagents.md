@@ -296,9 +296,9 @@ touching-files chapter: `SubAgent::Extension.new(personas:,
 confirmer:)` shows you each task before the child starts, with
 `[e] edit` to change it, and the marker then reads
 `[gate: human_reviewed]`. Neither demo passes one, so you'll see
-`unreviewed` on both maps. [The trifecta-detector
-chapter](trifecta-detector.md) says what the marker does to the
-parent's verdict.
+`unreviewed` on both maps.
+[The trifecta-detector chapter](trifecta-detector.md) says what
+the marker does to the parent's verdict.
 
 Ask "which file mentions the deposit?" and the parent can hand the
 lookup to the miner instead of grepping itself. Whether it does is

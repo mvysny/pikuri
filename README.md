@@ -44,15 +44,15 @@ From the recall chapter onward, the guide searches your files
 through the index your desktop already keeps: GNOME's localsearch,
 already running on an Ubuntu desktop, or recoll. Which systems
 qualify, and the one package Ubuntu needs for office documents:
-[book/prerequisites.md](book/prerequisites.md).
+[Prerequisites](https://mvysny.github.io/pikuri/prerequisites.html).
 
 Pikuri itself is now installed in dev mode. To actually have a
 conversation you also need a model running. The shortest route —
 install `llama.cpp` and start `llama-server` with the default model,
 Ornith-1.5, — is the first thing the guide walks through:
 
-→ **[book/chat.md](book/chat.md)** — your first
-conversation, from a fresh checkout to a working assistant.
+→ **[Your first conversation](https://mvysny.github.io/pikuri/chat.html)**,
+from a fresh checkout to a working assistant.
 
 ## Where to go next
 
@@ -60,14 +60,16 @@ You only read the code you run: `pikuri-core` plus the gems you
 wire is small enough to read end-to-end in an evening. Two ways
 in:
 
-- **Read the guide** at [`book/`](book/). It's a short
-  book — the [first-conversation chapter](book/chat.md) starts a
-  chat agent, the [sub-agents chapter](book/subagents.md)
+- **Read [the guide](https://mvysny.github.io/pikuri/).** It's a
+  short book — the
+  [first-conversation chapter](https://mvysny.github.io/pikuri/chat.html)
+  starts a chat agent, the
+  [sub-agents chapter](https://mvysny.github.io/pikuri/subagents.html)
   introduces delegation (`pikuri-minions`), and the
-  [security chapter](book/security.md) says why none of it can
-  leak your data. Reading order
-  matters: each chapter assumes the previous one's vocabulary,
-  and [`book/README.md`](book/README.md) is the running order.
+  [security chapter](https://mvysny.github.io/pikuri/security.html)
+  says why none of it can leak your data. Reading order matters:
+  each chapter assumes the previous one's vocabulary, and the
+  guide's front page is the running order.
 - **Or jump straight to whichever gem you want to use.** Each
   per-gem README is a reference card with a wired-up snippet:
   - [`pikuri-core`](pikuri-core/README.md) — `Pikuri::Agent`, the

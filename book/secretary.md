@@ -680,8 +680,8 @@ is present, not how big it is. Briefing's private pool was notes about
 customers; the secretary's is your whole mailbox and every file on
 your Desktop and in `~/Documents`. The same `:private` tag covers both.
 
-**You are still a pipe.** The trifecta chapter's ["pipe the map will
-never see"](trifecta-detector.md#the-pipe-the-map-will-never-see)
+**You are still a pipe.** The trifecta chapter's
+["pipe the map will never see"](trifecta-detector.md#the-pipe-the-map-will-never-see)
 holds here unchanged. Copy a line from the secretary's answer and
 paste it into a mail you write yourself, and the bytes left through a
 channel no map draws.

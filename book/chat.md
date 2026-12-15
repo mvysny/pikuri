@@ -336,7 +336,7 @@ shows how to look.
 
 The ones `pikuri-chat` wires. `calculator` ships in pikuri-core; the
 ones that reach the internet come from the
-[`pikuri-web`](../pikuri-web/README.md) gem, which an agent that
+[`pikuri-web`](https://github.com/mvysny/pikuri/blob/master/pikuri-web/README.md) gem, which an agent that
 should stay offline simply doesn't load:
 
 - **`calculator`** — evaluates a Python-syntax arithmetic

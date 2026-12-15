@@ -264,8 +264,8 @@ you shouldn't do by hand, and pikuri doesn't. Every `bin/pikuri-*`
 walks the agent it just wired, tags each tool with the legs it
 contributes, folds in what reaches the agent through its
 sub-agents, and prints the result at boot. It's the map you've
-been scrolling past since [your first
-conversation](chat.md).
+been scrolling past since
+[your first conversation](chat.md).
 
 Three verdicts:
 
@@ -559,6 +559,6 @@ a cage, are
 subject.
 
 For the committed one-page posture — what pikuri guarantees and
-what it explicitly doesn't — see [`SECURITY.md`](../SECURITY.md)
+what it explicitly doesn't — see [`SECURITY.md`](https://github.com/mvysny/pikuri/blob/master/SECURITY.md)
 at the repository root. This chapter is the *why*; that file is the
 *what we commit to*.

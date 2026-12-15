@@ -65,7 +65,7 @@ fan-out-biased system prompt.
 
 ## Further reading
 
-- **Narrative walkthrough:** [the sub-agents chapter of the pikuri guide](../book/subagents.md) — the `Persona` record,
+- **Narrative walkthrough:** [the sub-agents chapter of the pikuri guide](https://mvysny.github.io/pikuri/subagents.html) — the `Persona` record,
   the Extension protocol, what gets inherited
   vs. owned when a parent spawns a child, and the
   privilege-separation story.

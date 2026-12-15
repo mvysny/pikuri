@@ -1,0 +1,13 @@
+# The book as a site, https://mvysny.github.io/pikuri/, built from these
+# chapters by .github/workflows/book.yml with GitHub's own Jekyll. GitHub's
+# plugins make README.md the front page and turn each `chat.md` link into
+# `chat.html`, so the chapters stay plain Markdown that reads on GitHub too.
+# Two things that plugin can't do: a link whose text wraps a line stays a
+# `.md` link on the site, and one into the repo outside book/ has nothing to
+# point at — so a chapter keeps each link's text on one line, and links a
+# repo file by its full github.com URL.
+#
+# Not mdBook, the tool built for this: its SUMMARY.md would be a second copy
+# of the running order, which lives in README.md and nowhere else.
+title: The pikuri guide
+theme: jekyll-theme-primer
