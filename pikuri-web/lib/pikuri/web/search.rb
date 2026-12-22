@@ -52,7 +52,7 @@ module Pikuri
         Searches the web for a query and returns the top results as a Markdown list of titles, URLs, and short snippets.
 
         Usage:
-        - Use this to find candidate URLs, then call web_scrape on the most promising one(s) for full content. Snippets alone rarely answer a question.
+        - Use this to find candidate URLs, then call the `web_scrape` tool on the most promising one(s) for full content. Snippets alone rarely answer a question.
       DESC
 
       # Description for a +page_text: true+ build, which pairs with
@@ -63,7 +63,7 @@ module Pikuri
         Searches the web for a query and returns the top results as a Markdown list of titles, URLs, and short snippets.
 
         Usage:
-        - A result led by a handle in brackets, e.g. [a3f9c21e], can be read in full: call web_read_cached with that handle. Snippets alone rarely answer a question.
+        - A result led by a handle in brackets, e.g. [a3f9c21e], can be read in full: call the `web_read_cached` tool with that handle. Snippets alone rarely answer a question.
         - A result without a handle can't be read; pick another result or refine the query.
       DESC
 

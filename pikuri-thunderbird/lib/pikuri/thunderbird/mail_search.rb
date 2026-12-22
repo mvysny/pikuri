@@ -27,7 +27,7 @@ module Pikuri
         - Multiple words match broadly (any of them), and the best-matching messages rank first — so extra words widen the net and improve ranking rather than requiring all to appear.
         - With no query, the filters alone list matches newest-first — e.g. the latest mail from a sender is from="alice@acme.com" with no query.
         - Reads Thunderbird's own local index — local folders only; it never connects to any mail server.
-        - Returns the best matches with a snippet and a stable id; read a match in full with thunderbird_mail_read.
+        - Returns the best matches with a snippet and a stable id; read a match in full with the `thunderbird_mail_read` tool.
         - Spam and Junk are not searched. Trash is searched only if the user turned that on in Thunderbird: right-click the Trash folder, Properties, "Include messages in this folder in Global Search results". When a mail they may have deleted isn't found, tell them so.
       DESC
 

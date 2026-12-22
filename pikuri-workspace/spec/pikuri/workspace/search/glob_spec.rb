@@ -99,7 +99,7 @@ RSpec.describe Pikuri::Workspace::Search::Glob do
 
       assert result.start_with?('Error:'), "got #{result.inspect}"
       assert_includes result, 'is a file, not a directory'
-      assert_includes result, 'read tool'
+      assert_includes result, '`read` tool'
     end
 
     it 'rejects a nonexistent path before reaching rg' do

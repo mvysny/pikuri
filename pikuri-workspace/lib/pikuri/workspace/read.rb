@@ -97,11 +97,11 @@ module Pikuri
         Usage:
         - Output is line-numbered in `cat -n` style so subsequent edits can reference exact line numbers.
         - Use `offset` and `limit` to page through large files; when the response ends in `Use offset=N to continue`, call again with that offset.
-        - Lines longer than #{MAX_LINE_LENGTH} chars are truncated with a marker — use `grep` for content inside such files.
-        - PDFs are text-extracted page-by-page with `--- Page N ---` markers in the output. Cite pages back to the user from those markers. PDFs cannot be modified with `edit`.
-        - PNG / JPEG / GIF / WebP files are attached as images you can see directly, alongside a short text note with the path and size. Requires a vision-capable model; on a text-only model the provider will reject the call. Images cannot be modified with `edit`.
+        - Lines longer than #{MAX_LINE_LENGTH} chars are truncated with a marker — use the `grep` tool, if you have it, for content inside such files.
+        - PDFs are text-extracted page-by-page with `--- Page N ---` markers in the output. Cite pages back to the user from those markers. PDFs cannot be modified with the `edit` tool.
+        - PNG / JPEG / GIF / WebP files are attached as images you can see directly, alongside a short text note with the path and size. Requires a vision-capable model; on a text-only model the provider will reject the call. Images cannot be modified with the `edit` tool.
         - Other binary files (archives, compiled artifacts) are refused; this tool reads text otherwise.
-        - If unsure of the path, use `glob` first to look up filenames.
+        - If unsure of the path, use the `glob` tool first to look up filenames.
         - Avoid tiny repeated slices — if you need more context, read a larger window.
       DESC
 

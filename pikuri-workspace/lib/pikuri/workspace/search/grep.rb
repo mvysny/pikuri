@@ -98,9 +98,9 @@ module Pikuri
           - Wraps `ripgrep` — regex syntax is rg's Rust-regex dialect (mostly PCRE-compatible; no lookbehind).
           - Default search root is the workspace root; pass `path` to narrow to a file or subdirectory.
           - Respects `.gitignore` by default; set `include_gitignored: true` to also search ignored files.
-          - Use `files_with_matches` first to scope a broad search, then `content` (or `read`) to investigate — saves tokens.
+          - Use `files_with_matches` first to scope a broad search, then `content` (or the `read` tool) to investigate — saves tokens.
           - Output is truncated to #{MAX_BYTES_LABEL}; refine the pattern or narrow `path` if the response ends in a truncation marker.
-          - Long lines are truncated to #{MAX_LINE_LENGTH} chars with a preview marker; use `read` to see full lines.
+          - Long lines are truncated to #{MAX_LINE_LENGTH} chars with a preview marker; use the `read` tool to see full lines.
         DESC
 
         # @param workspace [Workspace] captured for path resolution and as +chdir+

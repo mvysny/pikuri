@@ -55,7 +55,7 @@ RSpec.describe Pikuri::Workspace::FileList do
     it 'refuses a regular file and points at the read tool' do
       File.write(root + 'a.rb', 'x')
 
-      assert_equal 'Error: a.rb is a file, not a directory; use the read tool to view it.',
+      assert_equal 'Error: a.rb is a file, not a directory; use the `read` tool to view it.',
                    list(path: 'a.rb')
     end
 

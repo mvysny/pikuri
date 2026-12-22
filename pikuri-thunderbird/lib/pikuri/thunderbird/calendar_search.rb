@@ -44,7 +44,7 @@ module Pikuri
         - Optionally restrict to recurring events (a repeating series) or single one-off events with the recurrence filter; omit it to get both.
         - Reads Thunderbird's on-disk calendar store — it never connects to any calendar server.
         - Only events cached to disk are visible. A CalDAV calendar keeps events in memory unless its "Offline Support" is enabled (right-click the calendar → Properties → Offline Support); if a search comes back empty but the calendar looks full, that setting is why.
-        - Read an event in full with thunderbird_calendar_read.
+        - Read an event in full with the `thunderbird_calendar_read` tool.
       DESC
 
       # @param backend [Calendar] the calendar backend.

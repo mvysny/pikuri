@@ -26,7 +26,7 @@ module Pikuri
         Read one Thunderbird calendar event in full (title, when, where, status, attendees with their RSVP, and description).
 
         Usage:
-        - Pass the id from a thunderbird_calendar_search result.
+        - Pass the id from a result of the `thunderbird_calendar_search` tool.
       DESC
 
       # @param backend [Calendar] the calendar backend.

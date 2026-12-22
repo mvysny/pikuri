@@ -150,11 +150,11 @@ module Pikuri
             "The workspace root is #{root}. It is empty."
           elsif listing.bytesize > SNAPSHOT_MAX_BYTES
             "The workspace root is #{root}. It has too many entries to show " \
-              'here — call `file_list` to explore it.'
+              'here — call the `file_list` tool to explore it.'
           else
             "The workspace root is #{root}. Its top level, as of the start of " \
               "this conversation:\n\n#{listing}\n\nOne level only, and not " \
-              'refreshed — call `file_list` for anything deeper or newer.'
+              'refreshed — call the `file_list` tool for anything deeper or newer.'
           end
         "<workspace_snapshot>\n#{body}\n</workspace_snapshot>"
       end

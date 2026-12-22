@@ -19,7 +19,7 @@ RSpec.describe Pikuri::Fileindex::Read do
     it 'returns a not-in-index error when the backend has no text' do
       out = read(path: "#{docs}/missing.pdf").to_s
       assert_includes out, 'is not in the index'
-      assert_includes out, 'use the read tool'
+      assert_includes out, 'use the `read` tool'
     end
 
     it 'asks the backend for the real, absolute path' do

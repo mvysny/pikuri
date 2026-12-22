@@ -55,8 +55,8 @@ module Pikuri
         Read one local Thunderbird message in full (headers, decoded plain-text body, numbered attachment list).
 
         Usage:
-        - Pass the id from a thunderbird_mail_search result.
-        - Attachment contents are not included; read one by its number with thunderbird_mail_attachment_read.
+        - Pass the id from a result of the `thunderbird_mail_search` tool.
+        - Attachment contents are not included; read one by its number with the `thunderbird_mail_attachment_read` tool.
       DESC
 
       # @param backend [Gloda::Mail] the mail backend.

@@ -65,8 +65,8 @@ module Pikuri
         Write a file to the workspace, creating parent directories as needed.
 
         Usage:
-        - Use for new files or full-file rewrites; for partial changes use `edit` instead.
-        - Overwriting an existing file requires that you have read it this conversation, and then user confirmation; identical content is rejected as a no-op error — if you see that error, re-read the file rather than trying again.
+        - Use for new files or full-file rewrites; for partial changes use the `edit` tool instead.
+        - Overwriting an existing file requires that you have opened it with the `read` tool this conversation, and then user confirmation; identical content is rejected as a no-op error — if you see that error, re-read the file rather than trying again.
         - Parent directories are created automatically (mkdir -p).
         - Writes the exact bytes supplied: no trailing-newline normalization, no encoding conversion.
         - Paths outside the workspace are refused.
@@ -134,9 +134,9 @@ module Pikuri
 
           unless workspace.read?(resolved)
             return Tool::Result.error("#{path} exists but has not been read this conversation; " \
-                                      'use the read tool first so you do not clobber unread changes. ' \
-                                      'Only the read tool counts, and not a read from before the ' \
-                                      'conversation was resumed.')
+                                      'use the `read` tool first so you do not clobber unread changes. ' \
+                                      "Only the `read` tool counts, not another tool that shows the file's " \
+                                      'text, and not a read from before the conversation was resumed.')
           end
 
           existing = read_for_compare(resolved, path)

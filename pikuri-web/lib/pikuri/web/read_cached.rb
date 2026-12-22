@@ -36,7 +36,7 @@ module Pikuri
         if page.nil?
           return Tool::Result.error(
             "No stored page for handle #{handle.to_s.strip.inspect}. " \
-            'Run web_search again and use a handle from its results.'
+            'Run the `web_search` tool again and use a handle from its results.'
           )
         end
 
@@ -64,17 +64,17 @@ module Pikuri
     READ_CACHED = Tool.new(
       name: 'web_read_cached',
       description: <<~DESC,
-        Returns the full text of a web_search result's page.
+        Returns the full text of a page the `web_search` tool found.
 
         Usage:
-        - Takes a handle from web_search's results — the hex code in brackets before a result's title, e.g. [a3f9c21e] — never a URL. A result without a handle can't be read.
-        - When a handle is unknown, run web_search again and use a handle from its results.
+        - Takes a handle from the `web_search` tool's results — the hex code in brackets before a result's title, e.g. [a3f9c21e] — never a URL. A result without a handle can't be read.
+        - When a handle is unknown, run the `web_search` tool again and use a handle from its results.
         - The text may come in excerpts and be older than the live page; the Indexed line, when present, says when it was captured.
-        - Links inside the page can't be followed: only pages web_search returned are readable.
+        - Links inside the page can't be followed: only pages the `web_search` tool returned are readable.
       DESC
       parameters: Tool::Parameters.build { |p|
         p.required_string :handle,
-                          'Handle of a web_search result, as printed in brackets ' \
+                          'Handle of a result from the `web_search` tool, as printed in brackets ' \
                           'before its title, e.g. "a3f9c21e".'
         p.optional_integer :max_chars,
                            'Maximum number of characters of page text to ' \

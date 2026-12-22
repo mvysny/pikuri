@@ -57,7 +57,7 @@ module Pikuri
         Read the text of one attachment of a local Thunderbird message, with line numbers.
 
         Usage:
-        - Pass the message id and the attachment's number, both as thunderbird_mail_read listed them.
+        - Pass the message id and the attachment's number, both as the `thunderbird_mail_read` tool listed them.
         - PDFs and other documents come back as extracted text; PDFs carry `--- Page N ---` markers you can cite.
         - Use `offset` and `limit` to page; when the response ends in `Use offset=N to continue`, call again with that offset.
         - A forwarded email comes back as its headers, numbered attachment list and text; read one of its attachments by the number listed there, e.g. "2.1".
@@ -74,9 +74,9 @@ module Pikuri
           description: DESCRIPTION,
           parameters: Parameters.build { |p|
             p.required_string :message_id,
-                              'The message id from thunderbird_mail_search, e.g. "<CAF..@mail.example.com>".'
+                              'The message id from the `thunderbird_mail_search` tool, e.g. "<CAF..@mail.example.com>".'
             p.required_string :attachment,
-                              'The attachment number as listed, a string: "2" from thunderbird_mail_read, ' \
+                              'The attachment number as listed, a string: "2" from the `thunderbird_mail_read` tool, ' \
                               'or "2.1" from a forwarded email\'s own list.'
             p.optional_integer :offset, 'Line number to start reading from (1-indexed). Defaults to 1, e.g. 200.'
             p.optional_integer :limit, "Maximum number of lines to read. Defaults to #{DEFAULT_LIMIT}, e.g. 500."

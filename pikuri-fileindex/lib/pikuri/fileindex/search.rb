@@ -72,9 +72,9 @@ module Pikuri
         - A file matches when it contains any of your words (or their stems). Files with all of them come first, then those with more of them. So list the words the file may use, synonyms and other languages included: `rent lease vuokra`.
         - Put words in double quotes to require all of them in the same file, in any order: `"notice period" tenant` finds files with both notice and period, or with tenant.
         - Pass `folder` to search only under one folder (subfolders included) — the way to find a common word inside one project instead of across every folder you can search.
-        - The index returns at most ONE match per file and may be slightly stale — this is a locator, not the full story. A short file may come whole instead ("shown whole"). To read a file's full, current text, read it (see fileindex_read).
+        - The index returns at most ONE match per file and may be slightly stale — this is a locator, not the full story. A short file may come whole instead ("shown whole"). To read a file's full indexed text, use the `fileindex_read` tool.
         - Says how many files match in all: "Found 8 files, all shown" means no other file matches. When more match than are shown, narrow the query or `folder`.
-        - Each file shows the size of its indexed text. fileindex_read returns up to #{READ_PAGE_LABEL} per call, so a smaller file reads whole in one call; in a bigger one, find the lines you need with fileindex_read's `pattern` first.
+        - Each file shows the size of its indexed text. The `fileindex_read` tool returns up to #{READ_PAGE_LABEL} per call, so a smaller file reads whole in one call; in a bigger one, find the lines you need with its `pattern` first.
         - Cheap: it queries a prebuilt index rather than walking the filesystem, so it barely touches the disk of the machine the user is on — fine to run many times to narrow down.
         - Output is truncated to #{MAX_BYTES_LABEL}; narrow the query if it ends in a truncation marker.
       DESC
@@ -150,7 +150,7 @@ module Pikuri
           if File.file?(folder)
             return Pikuri::Tool::Result.error("#{folder} is a file, not a folder. The index shows only one " \
                                               'match per file; to see every match in this file, read its ' \
-                                              'full text with fileindex_read.')
+                                              'full text with the `fileindex_read` tool.')
           end
           return Pikuri::Tool::Result.error("no such folder: #{folder}") unless File.directory?(folder)
         end

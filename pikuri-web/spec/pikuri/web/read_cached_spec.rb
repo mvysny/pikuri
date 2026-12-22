@@ -30,7 +30,7 @@ RSpec.describe Pikuri::Web::ReadCached do
     result = described_class.read('deadbeef', store: store)
     assert result.error?
     assert_includes result.content, 'No stored page for handle "deadbeef"'
-    assert_includes result.content, 'Run web_search again'
+    assert_includes result.content, 'Run the `web_search` tool again'
   end
 
   describe 'READ_CACHED' do

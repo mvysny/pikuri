@@ -82,7 +82,7 @@ module Pikuri
         Edit a file by exact-string replacement.
 
         Usage:
-        - You must Read the file in this conversation before editing, or the call will fail.
+        - You must open the file with the `read` tool in this conversation before editing, or the call will fail.
         - Use for partial changes to an existing file.
         - `old_string` and `new_string` must differ.
         - If `old_string` matches multiple times the call fails — set `occurrence` to pick one by position, set `replace_all: true`, or add surrounding context to make the match unique.
@@ -168,7 +168,7 @@ module Pikuri
       def self.edit(workspace:, path:, old_string:, new_string:, replace_all:,
                     cancellable:, confirmer:, occurrence: nil)
         if old_string.empty?
-          return Tool::Result.error('old_string is empty; use the write tool to create or overwrite a file.')
+          return Tool::Result.error('old_string is empty; use the `write` tool to create or overwrite a file.')
         end
         if old_string == new_string
           return Tool::Result.error('old_string and new_string are identical — this edit is a no-op.')
@@ -187,9 +187,10 @@ module Pikuri
         return Tool::Result.error("cannot edit binary file: #{path}") if Pikuri::FileType.binary?(resolved)
 
         unless workspace.read?(resolved)
-          return Tool::Result.error("#{path} has not been read this conversation; use the read tool " \
-                                    'first so the edit applies to the current bytes. Only the read tool ' \
-                                    'counts, and not a read from before the conversation was resumed.')
+          return Tool::Result.error("#{path} has not been read this conversation; use the `read` tool " \
+                                    'first so the edit applies to the current bytes. Only the `read` tool ' \
+                                    "counts, not another tool that shows the file's text, and not a read " \
+                                    'from before the conversation was resumed.')
         end
 
         raw = resolved.binread
@@ -208,7 +209,7 @@ module Pikuri
           end
           return Tool::Result.error("old_string not found in #{path}. It must match the file " \
                                     'exactly, including whitespace and indentation; re-read with the ' \
-                                    'read tool if uncertain.')
+                                    '`read` tool if uncertain.')
         end
         if occurrence && occurrence > occurrences
           return Tool::Result.error("old_string matches #{occurrences} time#{occurrences == 1 ? '' : 's'} " \

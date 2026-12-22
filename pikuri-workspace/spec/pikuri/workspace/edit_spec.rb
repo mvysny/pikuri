@@ -357,7 +357,7 @@ RSpec.describe Pikuri::Workspace::Edit do
                                     old_string: '', new_string: 'new',
                                     replace_all: false).to_s
 
-      assert_equal 'Error: old_string is empty; use the write tool to create or overwrite a file.', result
+      assert_equal 'Error: old_string is empty; use the `write` tool to create or overwrite a file.', result
       assert_equal 'hi', (root + 'any.txt').binread
     end
 

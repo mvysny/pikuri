@@ -81,7 +81,7 @@ module Pikuri
 
         raise Scraper::FetchError,
               "refused to fetch #{url}: content-type #{fetched.content_type.inspect} " \
-              'is not textual (use web_scrape for rendered pages)'
+              'is not textual (use the `web_scrape` tool, if you have it, for rendered pages)'
       end
 
       # @param content_type [String] normalized content-type from {Scraper.fetch}
@@ -129,7 +129,7 @@ module Pikuri
 
         Usage:
         - Use for raw textual payloads: JSON APIs, CSV files, robots.txt, sitemaps, source files — anywhere a rendering pass would corrupt the data.
-        - For rendered HTML pages, use web_scrape — it extracts readable content; fetch returns the raw HTML bytes unchanged.
+        - For rendered HTML pages, use the `web_scrape` tool, if you have it — it extracts readable content; this one returns the raw HTML bytes unchanged.
         - Accepts text/* and common textual application/* types (JSON, XML, JS, XHTML, RSS, Atom). Refuses PDFs, images, and other binaries.
       DESC
       parameters: Tool::Parameters.build { |p|

@@ -81,7 +81,7 @@ module Pikuri
           Usage:
           - Respects `.gitignore` by default; set `include_gitignored: true` to also list ignored files.
           - Default search root is the workspace root; pass `path` to narrow to a subdirectory.
-          - Use `glob` to find files by name; use `grep` to find files by content.
+          - Use this to find files by name; to find files by content, use the `grep` tool, if you have it.
           - Output is sorted by mtime descending — recently-touched files come first, so broad patterns still surface relevant files near the top.
           - Output is truncated to #{MAX_BYTES_LABEL}; refine the pattern or narrow `path` if the response ends in a truncation marker.
         DESC
@@ -145,7 +145,7 @@ module Pikuri
             resolved = workspace.resolve_for_read(path)
             return Tool::Result.error("path not found: #{path}") unless resolved.exist?
             if resolved.file?
-              return Tool::Result.error("#{path} is a file, not a directory; use the read tool to view it.")
+              return Tool::Result.error("#{path} is a file, not a directory; use the `read` tool to view it.")
             end
 
             resolved_root = resolved
