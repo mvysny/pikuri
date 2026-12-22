@@ -134,7 +134,9 @@ module Pikuri
 
           unless workspace.read?(resolved)
             return Tool::Result.error("#{path} exists but has not been read this conversation; " \
-                                      'use the read tool first so you do not clobber unread changes.')
+                                      'use the read tool first so you do not clobber unread changes. ' \
+                                      'Only the read tool counts, and not a read from before the ' \
+                                      'conversation was resumed.')
           end
 
           existing = read_for_compare(resolved, path)

@@ -60,6 +60,7 @@ module Pikuri
         - The companion to fileindex_search: after it locates a file, read the file in full here.
         - Reads the indexed text, so PDFs and office documents come back as their extracted text — no special handling needed.
         - This is the indexed snapshot: it can lag very recent edits, and only the files fileindex_search can find are available. For a file just written, use the read tool instead.
+        - Reading a file here does not count as reading it before an edit or a write: to change a file, open it with the read tool first.
         - Output is line-numbered `cat -n` style; use `offset` and `limit` to page. When the response ends in `Use offset=N to continue`, call again with that offset.
         - To find something in a long file without reading all of it, pass `pattern`: you get only the matching lines with their line numbers. Then read around a match with `offset` a few lines before it and a small `limit`.
       DESC

@@ -188,7 +188,8 @@ module Pikuri
 
         unless workspace.read?(resolved)
           return Tool::Result.error("#{path} has not been read this conversation; use the read tool " \
-                                    'first so the edit applies to the current bytes.')
+                                    'first so the edit applies to the current bytes. Only the read tool ' \
+                                    'counts, and not a read from before the conversation was resumed.')
         end
 
         raw = resolved.binread

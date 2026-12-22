@@ -25,6 +25,7 @@ march on.
 - Add `extra`, a host-owned `Hash{String => Object}` on `Pikuri::Tool::Result`, `Pikuri::Agent::Event::ToolResult` and `Pikuri::Agent::History::Message`: a tool fills it, the event carries it live and the export saves it, while no provider sees it and pikuri never reads it (`D_message_extra`).
 - Fix `Pikuri::Agent` exporting the previous call's summary on the tool message of a call with malformed arguments, which ruby_llm answers without running it, so a replayed transcript showed the earlier call's status under the refused one.
 - Fix `Pikuri::Thunderbird::DateHelpers.when_label` labelling an event set in another zone with the machine's clock under that zone's name ("11:00 (UTC)" for 09:00 UTC on a Helsinki machine), which the model read as hours off; a timed event now reads `11:00–11:45 +02:00 (event's own zone UTC: 09:00–09:45)`.
+- Fix the read-before-edit refusal of `edit` and `write` not saying which reads count: it and `fileindex_read`'s description now say that only `read` does, and not one from before the conversation was resumed.
 - Fix `thunderbird_mail_search` telling the model that Trash is never searched: it is once the user ticks "Include messages in this folder in Global Search results" in the Trash folder's Properties in Thunderbird, which the description now names, so the model can point there when a deleted mail isn't found.
 
 ## [0.2.0] - 2026-11-22
