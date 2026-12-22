@@ -360,7 +360,9 @@ false ({Pikuri::Thunderbird::Profile#gloda_indexing?}). Tables that matter:
   Gloda then indexes what is already there (testbed, Thunderbird 162,
   2026-12-22: a mail moved to the local Trash was found within 10 s, and read
   in full; an IMAP Trash without its Offline flag was indexed from headers
-  alone). In such a folder Gloda still skips a message whose `junkscore`
+  alone). A search names the Trash folders still at `-1`
+  ({Pikuri::Thunderbird::UnsearchedTrash}), matching Gloda's row to the
+  account's `trash_folder_name` in `prefs.js`. In such a folder Gloda still skips a message whose `junkscore`
   is 100.
 - **`contacts` / `identities` / `contactAttributes`** — the email↔name
   correspondence graph. `contacts` is **dead for resolution** — `frecency` /

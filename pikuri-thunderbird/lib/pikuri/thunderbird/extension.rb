@@ -299,7 +299,7 @@ module Pikuri
         if @surfaces.include?(:mail)
           mail = Gloda::Mail.new(gloda: gloda)
           store = MessageStore.new(profile:)
-          c.add_tool MailSearch.new(backend: mail)
+          c.add_tool MailSearch.new(backend: mail, profile:)
           c.add_tool MailRead.new(backend: mail)
           c.add_tool MailAttachmentRead.new(backend: mail, store:)
           @wired << :mail

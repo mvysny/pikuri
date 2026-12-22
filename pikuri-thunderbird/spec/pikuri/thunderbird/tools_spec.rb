@@ -41,6 +41,7 @@ describe 'pikuri-thunderbird tools' do
 
   def gloda(dir) = Pikuri::Thunderbird::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'gc'))
   def mail(g) = Pikuri::Thunderbird::Gloda::Mail.new(gloda: g)
+  def profile(dir) = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
   def calendar(dir, dbs = nil)
     Pikuri::Thunderbird::Calendar.new(calendar_dbs: dbs || [make_calendar(dir)], cache_dir: File.join(dir, 'cc'))
   end
@@ -49,7 +50,7 @@ describe 'pikuri-thunderbird tools' do
     it 'renders ranked hits with a usable id, and Errors on a bad date' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
-        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g))
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
         out = tool.run('query' => 'invoice').to_s
         assert_match(/1 match/, out)
         assert_match(/id: <a@x>/, out)
@@ -64,7 +65,7 @@ describe 'pikuri-thunderbird tools' do
     it 'searches by filters alone with no query (newest-first listing)' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
-        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g))
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
         out = tool.run('from' => 'acme.com').to_s
         assert_match(/1 match/, out)
         assert_match(/Invoice 2024/, out)
@@ -73,10 +74,73 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
+    describe 'the unsearched Trash' do
+      # An IMAP account whose Trash is named for its server, and Local Folders.
+      def write_accounts(dir)
+        File.write(File.join(dir, 'prefs.js'), <<~JS)
+          user_pref("mail.server.server1.type", "imap");
+          user_pref("mail.server.server1.hostname", "imap.example.com");
+          user_pref("mail.server.server1.userName", "alex@novak.example");
+          user_pref("mail.server.server1.name", "Work");
+          user_pref("mail.server.server1.trash_folder_name", "Bin/Deleted Items");
+          user_pref("mail.server.server2.type", "none");
+          user_pref("mail.server.server2.hostname", "Local Folders");
+          user_pref("mail.server.server2.userName", "nobody");
+          user_pref("mail.server.server2.name", "Local Folders");
+          user_pref("mail.server.server2.directory-rel", "[ProfD]Mail/Local Folders");
+        JS
+      end
+
+      # Yields the tool, and a lambda running SQL on the live Gloda file.
+      def with_trash(priority:)
+        Dir.mktmpdir do |dir|
+          write_accounts(dir)
+          g = gloda(dir)
+          sql = lambda do |text|
+            db = SQLite3::Database.new(File.join(dir, 'global-messages-db.sqlite'))
+            db.execute_batch(text)
+            db.close
+          end
+          sql.call(<<~SQL)
+            INSERT INTO folderLocations VALUES (2,'imap://alex%40novak.example@imap.example.com/Bin/Deleted Items',0,'Deleted Items',#{priority});
+            INSERT INTO folderLocations VALUES (3,'imap://alex%40novak.example@imap.example.com/Junk',0,'Junk',-1);
+            INSERT INTO folderLocations VALUES (4,'mailbox://nobody@Local%20Folders/Trash',0,'Trash',-1);
+            INSERT INTO folderLocations VALUES (5,'imap://gone@old.example/Trash',0,'Trash',-1);
+          SQL
+          yield Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)), sql, dir
+          g.close
+        end
+      end
+
+      it 'is named after the hits and on an empty result, but not Junk, an empty local Trash or a removed account' do
+        with_trash(priority: -1) do |tool|
+          [tool.run('query' => 'invoice').to_s, tool.run('query' => 'zzzznope').to_s].each do |out|
+            assert_match(/\n\nNot searched: the Trash of Work\. .*Global Search results"\.\z/, out)
+          end
+        end
+      end
+
+      it 'goes unmentioned as soon as the user has it indexed' do
+        with_trash(priority: -1) do |tool, sql|
+          assert_match(/Not searched/, tool.run('query' => 'invoice').to_s)
+          sql.call('UPDATE folderLocations SET indexingPriority = 20 WHERE id = 2')
+          refute_match(/Not searched/, tool.run('query' => 'invoice').to_s)
+        end
+      end
+
+      it 'is named for Local Folders once something was deleted there' do
+        with_trash(priority: 20) do |tool, _sql, dir|
+          FileUtils.mkdir_p(File.join(dir, 'Mail', 'Local Folders'))
+          File.write(File.join(dir, 'Mail', 'Local Folders', 'Trash'), "From - x\r\n")
+          assert_match(/the Trash of Local Folders\./, tool.run('query' => 'invoice').to_s)
+        end
+      end
+    end
+
     it 'refuses a match-everything call with no query and no filter' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
-        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g))
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
         assert_match(/Error: give at least one/, tool.run({}).to_s)
         assert_match(/Error: give at least one/, tool.run('query' => '  ', 'from' => '').to_s)
         g.close
@@ -99,7 +163,7 @@ describe 'pikuri-thunderbird tools' do
         SQL
         db.close
         g = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
-        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g))
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
 
         capped = tool.run('query' => 'invoice', 'limit' => 1).to_s
         assert_match(/more exist/, capped)
@@ -114,7 +178,7 @@ describe 'pikuri-thunderbird tools' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
         File.write(File.join(dir, 'global-messages-db.sqlite-journal'), '')
-        out = Pikuri::Thunderbird::MailSearch.new(backend: mail(g)).run('query' => 'invoice').to_s
+        out = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)).run('query' => 'invoice').to_s
         assert_equal "Error: #{Pikuri::Thunderbird::DatabaseSnapshot::BUSY}", out
         g.close
       end
@@ -125,7 +189,7 @@ describe 'pikuri-thunderbird tools' do
     it 'counts the hits and never carries a subject line' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
-        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g))
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
 
         result = tool.run('query' => 'invoice')
 

@@ -88,6 +88,16 @@ module Pikuri
         key && @servers[key]
       end
 
+      # Whether deleting a mail in the account moves it to this folder.
+      #
+      # @param folder_uri [String] a Gloda +folderURI+.
+      # @return [Boolean] +false+ for a folder no account owns.
+      def trash?(folder_uri)
+        server = server_for(folder_uri) or return false
+        path = URI.decode_uri_component(folder_uri[%r{\A\w+://[^/]+/(.+)\z}, 1].to_s)
+        path == (server['trash_folder_name'] || 'Trash')
+      end
+
       # @return [Array<Identity>] every account's identities.
       def identities
         @accounts.each_value.flat_map { identities_of(_1) }.uniq

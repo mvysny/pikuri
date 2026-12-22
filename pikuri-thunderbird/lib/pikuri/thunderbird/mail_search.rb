@@ -28,13 +28,15 @@ module Pikuri
         - With no query, the filters alone list matches newest-first — e.g. the latest mail from a sender is from="alice@acme.com" with no query.
         - Reads Thunderbird's own local index — local folders only; it never connects to any mail server.
         - Returns the best matches with a snippet and a stable id; read a match in full with the `thunderbird_mail_read` tool.
-        - Spam and Junk are not searched. Trash is searched only if the user turned that on in Thunderbird: right-click the Trash folder, Properties, "Include messages in this folder in Global Search results". When a mail they may have deleted isn't found, tell them so.
+        - Spam and Junk are not searched. When a Trash folder was not searched either, the result ends by saying so.
       DESC
 
       # @param backend [Gloda::Mail] the mail backend.
+      # @param profile [Profile] whose accounts name a Trash the search left out.
       # @return [MailSearch]
-      def initialize(backend:)
+      def initialize(backend:, profile:)
         @backend = backend
+        @trash = UnsearchedTrash.new(backend:, profile:)
         super(
           name: 'thunderbird_mail_search',
           description: DESCRIPTION,
@@ -50,7 +52,7 @@ module Pikuri
           },
           execute: lambda { |query: nil, from: nil, to: nil, subject: nil,
                              after: nil, before: nil, folder: nil, limit: DEFAULT_LIMIT|
-            MailSearch.run_search(backend: @backend, query:, from:, to:, subject:,
+            MailSearch.run_search(backend: @backend, trash: @trash, query:, from:, to:, subject:,
                                   after:, before:, folder:, limit:)
           },
           trifecta_legs: Pikuri::Thunderbird::INBOUND_LEGS
@@ -60,7 +62,7 @@ module Pikuri
       # @return [Pikuri::Tool::Result] the hits (+"Found 8 messages"+ — the
       #   count only: a subject line is whatever the sender wrote), or
       #   {Pikuri::Tool::Result.error}.
-      def self.run_search(backend:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
+      def self.run_search(backend:, trash:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
         # Refuse a match-everything call: with no query and no filter this
         # would dump the whole mailbox newest-first. Every real request has at
         # least one criterion — steer the model to name one.
@@ -80,16 +82,17 @@ module Pikuri
         # backend's over-fetch window; rare, accepted.)
         hits = backend.search(query:, limit: limit + 1, from:, to:, subject:,
                               after: after_t, before: before_t, folder:)
+        note = trash_note(trash.account_names)
         if hits.empty?
           empty = query.to_s.strip.empty? ? 'No mail matched those filters.' \
                                           : "No matching mail found for #{query.inspect}."
-          return Pikuri::Tool::Result.new(content: empty, summary: 'Found 0 messages')
+          return Pikuri::Tool::Result.new(content: [empty, *note].join("\n\n"), summary: 'Found 0 messages')
         end
 
         has_more = hits.size > limit
         hits = hits.first(limit)
         Pikuri::Tool::Result.new(
-          content: [header(shown: hits.size, has_more:), *hits.map { |h| render(h) }].join("\n\n"),
+          content: [header(shown: hits.size, has_more:), *hits.map { |h| render(h) }, *note].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'message')}#{'+' if has_more}"
         )
       rescue ArgumentError => e
@@ -123,6 +126,22 @@ module Pikuri
           'query words matches more mail (any word), so it will not narrow.'
       end
       private_class_method :header
+
+      # On every result, not only an empty one: the query's words are ORed, so a
+      # search for a deleted mail usually still finds something else. And in the
+      # result rather than {DESCRIPTION}, which is fixed when the agent starts
+      # and would outlive the user turning Trash on.
+      #
+      # @param names [Array<String>] from {UnsearchedTrash#account_names}.
+      # @return [String, nil] +nil+ when every Trash was searched.
+      def self.trash_note(names)
+        return if names.empty?
+
+        "Not searched: the Trash of #{names.join(', ')}. If the mail may have been deleted, tell the user " \
+          'how to include it: in Thunderbird, right-click that Trash folder, Properties, tick "Include ' \
+          'messages in this folder in Global Search results".'
+      end
+      private_class_method :trash_note
 
       # @param hit [Hash]
       # @return [String]

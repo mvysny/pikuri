@@ -37,6 +37,10 @@ module Pikuri
         # @return [Integer] absolute floor on the pre-dedup fetch.
         MIN_FETCH = 40
 
+        # @return [Integer] +folderLocations.indexingPriority+ of a folder Gloda
+        #   skips (its +kIndexingNeverPriority+).
+        NEVER_INDEXED = -1
+
         # @param gloda [Gloda] the index service whose snapshot this queries.
         # @return [Mail]
         def initialize(gloda:)
@@ -137,6 +141,18 @@ module Pikuri
             folder: folder, folder_uris: [folder_uri, *uris].compact.uniq,
             attachments: attachments(json, attr_id), body: body.to_s, downloaded: downloaded == 1
           }
+        end
+
+        # The folders whose mail {#search} can't return, because Thunderbird
+        # keeps them out of Gloda: Trash and Junk by default, and any folder the
+        # user took out in its Properties.
+        #
+        # @return [Array<String>] their +folderURI+s.
+        def never_indexed_folder_uris
+          @gloda.with_fresh_db do |db|
+            db.execute('SELECT folderURI FROM folderLocations WHERE indexingPriority = ? ORDER BY id',
+                       [NEVER_INDEXED]).flatten
+          end
         end
 
         private

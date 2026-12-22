@@ -87,6 +87,18 @@ module Pikuri
         nil
       end
 
+      # Whether a folder's mbox is missing or has no bytes in it. For an IMAP
+      # folder that only means nothing was downloaded.
+      #
+      # @param folder_uri [String] a Gloda +folderURI+.
+      # @return [Boolean] +false+ also when the store isn't an mbox pikuri can
+      #   look into.
+      def empty?(folder_uri)
+        !File.size?(mbox_path(Accounts.read(@profile), folder_uri))
+      rescue Error
+        false
+      end
+
       private
 
       # @param accounts [Accounts]
