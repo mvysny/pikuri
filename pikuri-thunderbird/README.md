@@ -29,6 +29,12 @@ reply, so an assistant manipulated by a message it read can leave it out. See
 - Linux, with Thunderbird installed (snap or apt).
 - For mail search: Thunderbird's global search index (Gloda) enabled — the
   default.
+- To find deleted mail too: right-click the account's Trash folder in
+  Thunderbird, Properties, and tick "Include messages in this folder in Global
+  Search results". On an IMAP account also tick "Select this folder for
+  offline use" on the Synchronization tab, or deleted mail may be found only by
+  its subject and addresses, not its text. Thunderbird leaves Trash out by
+  default, and Spam/Junk should stay out: that is where hostile mail collects.
 - For full messages and attachments: mail kept on this computer ("Keep
   messages in all folders for this account on this computer" under the
   account's Synchronization & Storage, the IMAP default). A message Thunderbird

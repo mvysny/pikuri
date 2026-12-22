@@ -2146,7 +2146,7 @@ if a reader can run both readings in one sitting.
 - **Let the brief report absence over mail the way it does over notes.**
   Rejected because the guarantees differ: `fileindex_search` counts every
   matching note ("all shown"), while a mail search returns ranked matches up to a cap
-  and Gloda never indexes Junk/Trash (`pikuri-thunderbird/design/architecture.md`). The
+  and Gloda by default leaves out Junk/Trash (`pikuri-thunderbird/design/architecture.md`). The
   search tool is already honest about its own page (it fetches `limit + 1` and
   the header says whether more exist), so what was missing was the *brief's*
   rule: report what you searched and did not find, never "they never wrote

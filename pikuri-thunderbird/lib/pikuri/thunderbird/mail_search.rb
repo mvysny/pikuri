@@ -28,7 +28,7 @@ module Pikuri
         - With no query, the filters alone list matches newest-first — e.g. the latest mail from a sender is from="alice@acme.com" with no query.
         - Reads Thunderbird's own local index — local folders only; it never connects to any mail server.
         - Returns the best matches with a snippet and a stable id; read a match in full with thunderbird_mail_read.
-        - Spam/Junk/Trash are not searched.
+        - Spam and Junk are not searched. Trash is searched only if the user turned that on in Thunderbird: right-click the Trash folder, Properties, "Include messages in this folder in Global Search results". When a mail they may have deleted isn't found, tell them so.
       DESC
 
       # @param backend [Gloda::Mail] the mail backend.

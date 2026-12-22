@@ -80,10 +80,12 @@ machine without the user clicking Send on a window they can see. So the demo's
 trifecta is *intact-but-gated*, not severed — an honest smoke-alarm, not a
 firewall.
 
-Defense in depth on leg 2: **Spam/Junk/Trash are not searched.** On the
-Gloda path this is *free* — Gloda already assigns those folders indexing
-priority `-1` (never indexed), so the search backend structurally cannot
-return them. This attenuates but does **not** sever leg 2: a *targeted*
+Defense in depth on leg 2: **Spam/Junk/Trash are not searched by default.** On
+the Gloda path this is *free* — Gloda already assigns those folders indexing
+priority `-1` (never indexed), so the search backend cannot return them. A user
+who wants deleted mail found ticks one folder property on Trash (§ "Mail: the
+Gloda index"); pikuri needs no switch of its own, and recommends it for Trash
+only. This attenuates but does **not** sever leg 2: a *targeted*
 injection lands in the Inbox (a reply, a newsletter, a calendar invite), not
 in Spam. Record it as a mitigation, never a boundary. Honest wrinkle
 (confirmed on a live box): Gmail's account-level Trash folders are `-1`, but
@@ -353,6 +355,13 @@ false ({Pikuri::Thunderbird::Profile#gloda_indexing?}). Tables that matter:
 - **`folderLocations`** — `id`, `folderURI`, `dirtyStatus`, `name`,
   **`indexingPriority`**: `-1` = never indexed (Gloda's sentinel), else `20`
   (normal) / `50` (INBOX) / `60` (Sent). Resolves a hit's `folderID` → folder.
+  Trash and Junk default to `-1`, but the folder's Properties → "Include
+  messages in this folder in Global Search results" sets them to `20`, and
+  Gloda then indexes what is already there (testbed, Thunderbird 162,
+  2026-12-22: a mail moved to the local Trash was found within 10 s, and read
+  in full; an IMAP Trash without its Offline flag was indexed from headers
+  alone). In such a folder Gloda still skips a message whose `junkscore`
+  is 100.
 - **`contacts` / `identities` / `contactAttributes`** — the email↔name
   correspondence graph. `contacts` is **dead for resolution** — `frecency` /
   `popularity` are 0 for every row and `name` is unreliable (often a bare

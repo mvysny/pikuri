@@ -663,7 +663,7 @@ and their mail of 22 August)" hides that half of it is unvouched.
 the agent can list every one that mentions a thing, so "there is no
 note about pricing" is a claim it can stand behind. A mail search
 returns ranked matches up to a cap, and mail you junked or deleted
-is not searchable at all — so the honest form is "I found no mail
+is normally not searchable at all — so the honest form is "I found no mail
 from them about pricing since March", and never the upgrade to
 "they never wrote about it".
 
