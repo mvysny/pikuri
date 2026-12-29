@@ -22,6 +22,11 @@ RSpec.describe Pikuri::Fileindex::Read do
       assert_includes out, 'use the `read` tool'
     end
 
+    it 'renders a backend CommandError as an Error observation, not as a file missing from the index' do
+      out = described_class.read(path: "#{docs}/note.txt", backend: FakeBackend.build(error: 'refused'), roots: roots)
+      assert_equal 'Error: fake: refused', out.to_s
+    end
+
     it 'asks the backend for the real, absolute path' do
       backend = FakeBackend.build(text: 'body')
       described_class.read(path: "#{docs}/tax/../note.txt", backend: backend, roots: roots)

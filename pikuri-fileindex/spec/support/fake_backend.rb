@@ -19,8 +19,8 @@ module FakeBackend
   #   when +nil+
   # @param all_paths [Array<String>] what +paths+ answers for such a query
   # @param text [String, nil] what +read_text+ answers
-  # @param error [String, nil] when set, +search+ raises its +CommandError+
-  #   with this message
+  # @param error [String, nil] when set, +search+ and +read_text+ raise its
+  #   +CommandError+ with this message
   # @return [Module]
   def self.build(hits: [], paths: hits.map { |hit| hit[:path] }, all_hits: nil,
                  all_paths: all_hits&.map { |hit| hit[:path] }, text: nil, error: nil)
@@ -43,6 +43,8 @@ module FakeBackend
       end
       define_singleton_method(:read_text) do |path|
         calls << [:read_text, path]
+        raise self::CommandError, error if error
+
         text
       end
     end

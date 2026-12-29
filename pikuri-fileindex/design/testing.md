@@ -28,7 +28,8 @@ pending, never as failures. The unit specs run everywhere.
 - **Unit specs** stand `FakeBackend` (`spec/support/fake_backend.rb`) in for the index: the two
   tools, `Roots`, `Query`, and each backend's parsing of canned CLI output.
 - **`local_search_index_spec.rb`** runs the real indexer and the real SPARQL against a private
-  index (below). Booting one takes about 2 s.
+  index (below). Booting one takes about 2 s. Some examples put a `CONSTRAINT GRAPH` before the
+  query, which stands in for the portal a Flatpak goes through.
 - **`recoll_index_spec.rb`** runs the real `recollindex` into a scratch config dir (below).
 
 A measurement worth keeping becomes an example in the matching index spec, so the next

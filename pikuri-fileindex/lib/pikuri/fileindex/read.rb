@@ -147,6 +147,8 @@ module Pikuri
           StringIO.new(text), content_type: 'text/plain', offset: offset, limit: limit
         )
         Pikuri::Tool::Result.page(page, empty_note: '(No indexed text for this file.)')
+      rescue backend::CommandError => e
+        Pikuri::Tool::Result.error("#{backend.label}: #{e.message}")
       end
 
       # The lines of +text+ from +offset+ on that match +regex+, +cat -n+

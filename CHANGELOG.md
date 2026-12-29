@@ -28,6 +28,8 @@ march on.
 - Fix the read-before-edit refusal of `edit` and `write` not saying which reads count: it and `fileindex_read`'s description now say that only `read` does, and not one from before the conversation was resumed.
 - Fix `thunderbird_mail_search` telling the model that Trash is never searched: a result now ends by naming the accounts whose Trash Thunderbird leaves out of its index, with the folder property that includes it, and says nothing once it is ticked; `Pikuri::Thunderbird::MailSearch.new` takes a `profile:` for it.
 - Fix `thunderbird_mail_search` calling a listing without a query "best first": it now says "newest first", and when more mail exists gives the `before` that continues it.
+- Fix `Pikuri::Fileindex::LocalSearch.read_text` answering `nil` when its query failed, so `fileindex_read` told the model that the file isn't in the index: it now raises `CommandError`, as `search` does, and the tool shows what went wrong.
+- Fix `Pikuri::Fileindex::LocalSearch.unavailable_reason` asking whether `localsearch` is installed when a Flatpak's manifest doesn't grant the file index: it now names the permissions to add.
 - Change every tool description and error to name another tool exactly ("the `read` tool", with "if you have it" where a host may not have wired it), and fix `fileindex_search` promising that `fileindex_read` gives a file's current text when it gives the indexed snapshot.
 
 ## [0.2.0] - 2026-11-22

@@ -129,8 +129,11 @@ RSpec.describe Pikuri::Fileindex::LocalSearch do
       with_spawn(success: true, output: "Results:\n  None\n") { assert_nil described_class.read_text('/x') }
     end
 
-    it 'returns nil on a non-zero exit' do
-      with_spawn(success: false, output: 'boom') { assert_nil described_class.read_text('/x') }
+    it 'raises CommandError on a non-zero exit' do
+      with_spawn(success: false, output: 'boom') do
+        err = assert_raises(Pikuri::Fileindex::LocalSearch::CommandError) { described_class.read_text('/x') }
+        assert_equal 'boom', err.message
+      end
     end
   end
 
@@ -183,6 +186,17 @@ RSpec.describe Pikuri::Fileindex::LocalSearch do
         reason = described_class.unavailable_reason(folders: ['/a'])
         assert_includes reason, said
         assert_includes reason, "'localsearch' package"
+      end
+    end
+
+    it 'asks for the permissions, not the package, when a Flatpak was granted none' do
+      said = 'Could not establish a connection to Tracker: GDBus.Error:org.gtk.GDBus.UnmappedGError.Quark.' \
+             "_g_2dio_2derror_2dquark.Code1: Service 'dbus:org.freedesktop.LocalSearch3' not found in Tracker policy"
+      with_spawn(success: false, output: said) do
+        reason = described_class.unavailable_reason(folders: ['/a'])
+        assert_includes reason, said
+        assert_includes reason, '--add-policy=Tracker3.dbus:org.freedesktop.LocalSearch3='
+        refute_includes reason, 'package'
       end
     end
 

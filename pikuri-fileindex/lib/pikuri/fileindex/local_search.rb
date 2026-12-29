@@ -49,6 +49,20 @@ module Pikuri
     #
     # Any-group matching is a +UNION+ of one +fts:match+ per group, because
     # +fts:match+ has no OR: it reads +OR+, +NOT+ and parentheses as words.
+    #
+    # The queries name no +GRAPH+, though a Flatpak is then refused with
+    # "Access to graph is disallowed 'DEFAULT'". The fix is the app's manifest,
+    # which grants the unnamed graph beside the two that hold files and text:
+    #
+    #   --add-policy=Tracker3.dbus:org.freedesktop.LocalSearch3=tracker:Documents
+    #   --add-policy=Tracker3.dbus:org.freedesktop.LocalSearch3=tracker:FileSystem
+    #   --add-policy=Tracker3.dbus:org.freedesktop.LocalSearch3=default
+    #
+    # +default+ covers only the graphs granted by name, so it exposes nothing
+    # more. Naming those two in the queries instead would lose photos and songs
+    # found by title, for every host; naming the media graphs too gets a
+    # sandbox without them refused (measured 2026-12, TinySPARQL 3.12, through
+    # its portal but not from an installed Flatpak).
     module LocalSearch
       # @return [String] the SPARQL query CLI.
       BINARY = 'tinysparql'
@@ -189,6 +203,10 @@ module Pikuri
       # failure the calling tool renders as +"Error: ..."+.
       class CommandError < StandardError; end
 
+      # @return [String] what TinySPARQL's portal says when a Flatpak's manifest
+      #   grants it nothing of the index.
+      NO_POLICY = 'not found in Tracker policy'
+
       # @return [String] short human name for this backend, used by the
       #   fileindex tools when prefixing an +"Error: ..."+ observation.
       def self.label = 'localsearch'
@@ -250,15 +268,13 @@ module Pikuri
       # (extracted at index time).
       #
       # @param path [String] absolute path
-      # @return [String, nil] +nil+ when the path isn't indexed, has no stored
-      #   text, or the query fails — the caller turns that into an LLM-facing
-      #   message
+      # @return [String, nil] +nil+ when the path isn't indexed or has no
+      #   stored text — the caller turns that into an LLM-facing message
+      # @raise [CommandError] if tinysparql exits non-zero
       def self.read_text(path)
         row = parse_rows(run(READ_QUERY, url: file_uri(File.expand_path(path)))).first
         text = row&.first
         text && !text.strip.empty? ? text : nil
-      rescue CommandError
-        nil
       end
 
       # Why this index can't answer a search under +folders+ right now, for
@@ -289,6 +305,11 @@ module Pikuri
         "the '#{BINARY}' command is missing. Install the 'localsearch' and '#{BINARY}' " \
           "packages: GNOME's desktop file index and its query tool."
       rescue CommandError => e
+        if e.message.include?(NO_POLICY)
+          return "this app's Flatpak sandbox has no access to GNOME's file index (#{e.message}). Its manifest " \
+                 "must grant tracker:Documents, tracker:FileSystem and default, each as `--add-policy=Tracker3.dbus:#{DBUS_SERVICE}=…`."
+        end
+
         "the index doesn't answer (#{e.message}). Is the 'localsearch' package " \
           "installed? It is GNOME's desktop file indexer."
       end

@@ -133,6 +133,47 @@ RSpec.describe Pikuri::Fileindex::LocalSearch, 'against a private index' do
     assert out.start_with?("#{@index.corpus}/beta/b.md"), out
     assert_includes out, 'Found 4 files, all shown. 1 contains all of your words, shown first.'
   end
+
+  # TinySPARQL's portal shows a Flatpak only the graphs its manifest grants; a
+  # CONSTRAINT refuses the same queries with the same error, without a Flatpak.
+  describe 'as a Flatpak reaches it' do
+    TRACKER = 'http://tracker.api.gnome.org/ontology/v3/tracker#'
+
+    # Runs the block with every query confined to +graphs+.
+    def granted(*graphs)
+      constraint = "CONSTRAINT GRAPH #{graphs.join(', ')}\n"
+      original = Pikuri::Subprocess.method(:spawn)
+      Pikuri::Subprocess.define_singleton_method(:spawn) do |*argv, **opts|
+        original.call(*argv[0..-2], constraint + argv.last, **opts)
+      end
+      yield
+    ensure
+      Pikuri::Subprocess.define_singleton_method(:spawn, original)
+    end
+
+    it 'answers every query, given the two graphs it reads and the unnamed one' do
+      path = "#{@index.corpus}/alpha/a.txt"
+      query = Pikuri::Fileindex::Query.parse('mouse walrus zebra')
+      ask = lambda do
+        [described_class.search(query: query, limit: 25, folders: [@index.corpus]),
+         described_class.paths(query: query, folders: [@index.corpus]).sort,
+         described_class.read_text(path),
+         described_class.unavailable_reason(folders: [@index.corpus])]
+      end
+      outside = ask.call
+      assert_equal 5, outside.first.size
+      granted("<#{TRACKER}Documents>", "<#{TRACKER}FileSystem>", 'DEFAULT') { assert_equal outside, ask.call }
+    end
+
+    it 'fails loudly without the unnamed graph, a read included' do
+      granted("<#{TRACKER}Documents>", "<#{TRACKER}FileSystem>") do
+        [-> { search('zebra') }, -> { described_class.read_text("#{@index.corpus}/alpha/a.txt") }].each do |query|
+          err = assert_raises(Pikuri::Fileindex::LocalSearch::CommandError, &query)
+          assert_includes err.message, "Access to graph is disallowed 'DEFAULT'"
+        end
+      end
+    end
+  end
 end
 
 RSpec.describe Pikuri::Fileindex::LocalSearch, 'against an empty private index' do
