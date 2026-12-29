@@ -92,7 +92,7 @@ module Pikuri
         has_more = hits.size > limit
         hits = hits.first(limit)
         Pikuri::Tool::Result.new(
-          content: [header(shown: hits.size, has_more:), *hits.map { |h| render(h) }, *note].join("\n\n"),
+          content: [header(hits, has_more:, listing: query.to_s.strip.empty?), *hits.map { |h| render(h) }, *note].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'message')}#{'+' if has_more}"
         )
       rescue ArgumentError => e
@@ -115,13 +115,30 @@ module Pikuri
       # +bm25, date DESC+ isn't offset-stable across snapshot refreshes, and
       # paging tempts the model to walk on instead of narrowing.
       #
-      # @param shown [Integer] hits actually rendered.
+      # A listing (no query) is newest-first instead of ranked, so there the
+      # last hit's date does continue it, and the header spells out the
+      # +before+ to pass. To the second, since the hits print minutes and a
+      # +before+ of "10:32" would skip what else came in during 10:32; the
+      # bound is inclusive, hence the repeated last hit.
+      #
+      # @param hits [Array<Hash>] the hits actually rendered, at least one.
       # @param has_more [Boolean] whether more matched than fit.
+      # @param listing [Boolean] whether the call had no query.
       # @return [String]
-      def self.header(shown:, has_more:)
-        return "#{shown} match#{shown == 1 ? '' : 'es'} (best first, all shown):" unless has_more
+      def self.header(hits, has_more:, listing:)
+        shown = hits.size
+        order = listing ? 'newest first' : 'best first'
+        return "#{shown} match#{shown == 1 ? '' : 'es'} (#{order}, all shown):" unless has_more
 
-        "Top #{shown} matches (best first) — more exist. To see them, raise limit " \
+        oldest = hits.last[:date]
+        if listing && oldest
+          return "Newest #{shown} matches (newest first) — more exist. For the next older ones, repeat the " \
+                 "call with before=\"#{oldest.getlocal.strftime('%Y-%m-%d %H:%M:%S')}\" (the last match " \
+                 "here comes up again). Or raise limit (up to #{MAX_LIMIT}), or narrow with " \
+                 'from/to/subject/date/folder.'
+        end
+
+        "Top #{shown} matches (#{order}) — more exist. To see them, raise limit " \
           "(up to #{MAX_LIMIT}) or narrow with from/to/subject/date/folder. Adding " \
           'query words matches more mail (any word), so it will not narrow.'
       end

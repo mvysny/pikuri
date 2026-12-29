@@ -74,6 +74,39 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
+    it 'says a listing is newest first, and gives the before= that continues it without skipping a mail' do
+      Dir.mktmpdir do |dir|
+        g = gloda(dir)
+        db = SQLite3::Database.new(File.join(dir, 'global-messages-db.sqlite'))
+        # Two in one minute, so a before= cut to the minute would lose <c@x>.
+        { 2 => ['<b@x>', 40], 3 => ['<c@x>', 20] }.each do |id, (message_id, sec)|
+          db.execute('INSERT INTO messagesText_content VALUES (?,?,?,NULL,?,?)',
+                     [id, 'Body', "Mail #{id}", 'Bob <b@acme.com>', 'me@example.com'])
+          db.execute('INSERT INTO messages VALUES (?,1,?,?,0,NULL)',
+                     [id, Time.utc(2026, 3, 2, 10, 32, sec).to_i * 1_000_000, message_id])
+        end
+        db.close
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
+        ids = ->(out) { out.scan(/^  id: (.+)$/).flatten }
+
+        first = tool.run('folder' => 'INBOX', 'limit' => 1).to_s
+        assert_match(/\ANewest 1 matches \(newest first\) — more exist/, first)
+        assert_equal ['<b@x>'], ids.call(first)
+
+        older = tool.run('folder' => 'INBOX', 'limit' => 2, 'before' => first[/before="([^"]+)"/, 1]).to_s
+        assert_equal ['<b@x>', '<c@x>'], ids.call(older)
+
+        rest = tool.run('folder' => 'INBOX', 'before' => older[/before="([^"]+)"/, 1]).to_s
+        assert_match(/\A2 matches \(newest first, all shown\):/, rest)
+        assert_equal ['<c@x>', '<a@x>'], ids.call(rest)
+
+        ranked = tool.run('query' => 'mail invoice', 'limit' => 1).to_s
+        assert_match(/\ATop 1 matches \(best first\)/, ranked)
+        refute_match(/before=/, ranked)
+        g.close
+      end
+    end
+
     describe 'the unsearched Trash' do
       # An IMAP account whose Trash is named for its server, and Local Folders.
       def write_accounts(dir)

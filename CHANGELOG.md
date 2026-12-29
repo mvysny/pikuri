@@ -27,6 +27,7 @@ march on.
 - Fix `Pikuri::Thunderbird::DateHelpers.when_label` labelling an event set in another zone with the machine's clock under that zone's name ("11:00 (UTC)" for 09:00 UTC on a Helsinki machine), which the model read as hours off; a timed event now reads `11:00–11:45 +02:00 (event's own zone UTC: 09:00–09:45)`.
 - Fix the read-before-edit refusal of `edit` and `write` not saying which reads count: it and `fileindex_read`'s description now say that only `read` does, and not one from before the conversation was resumed.
 - Fix `thunderbird_mail_search` telling the model that Trash is never searched: a result now ends by naming the accounts whose Trash Thunderbird leaves out of its index, with the folder property that includes it, and says nothing once it is ticked; `Pikuri::Thunderbird::MailSearch.new` takes a `profile:` for it.
+- Fix `thunderbird_mail_search` calling a listing without a query "best first": it now says "newest first", and when more mail exists gives the `before` that continues it.
 - Change every tool description and error to name another tool exactly ("the `read` tool", with "if you have it" where a host may not have wired it), and fix `fileindex_search` promising that `fileindex_read` gives a file's current text when it gives the indexed snapshot.
 
 ## [0.2.0] - 2026-11-22
