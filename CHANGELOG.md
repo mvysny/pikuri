@@ -31,6 +31,7 @@ march on.
 - Fix `Pikuri::Fileindex::LocalSearch.read_text` answering `nil` when its query failed, so `fileindex_read` told the model that the file isn't in the index: it now raises `CommandError`, as `search` does, and the tool shows what went wrong.
 - Fix `Pikuri::Fileindex::LocalSearch.unavailable_reason` asking whether `localsearch` is installed when a Flatpak's manifest doesn't grant the file index: it now names the permissions to add.
 - Change every tool description and error to name another tool exactly ("the `read` tool", with "if you have it" where a host may not have wired it), and fix `fileindex_search` promising that `fileindex_read` gives a file's current text when it gives the indexed snapshot.
+- Fix `Pikuri::Thunderbird::Profile.discover` missing a recent Thunderbird's profile: it now also probes `$XDG_CONFIG_HOME/thunderbird` (variant `:xdg`, with `Profile.default_roots` replacing `ROOTS`), and takes the profile a `profiles.ini` names under `[Install…]` over the empty one marked `Default=1`.
 
 ## [0.2.0] - 2026-11-22
 

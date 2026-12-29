@@ -16,16 +16,20 @@ module Pikuri
     #   profile&.gloda?          # is the Gloda index present?
     #   profile&.calendar_dir    # …/calendar-data
     #
-    # Two install roots are probed, in this order: **snap**
-    # (+~/snap/thunderbird/common/.thunderbird+, confirmed) and **apt**
-    # (+~/.thunderbird+, recalled). Flatpak is out of scope. A profile with
-    # no mail account (Thunderbird started once, its account wizard closed)
-    # doesn't count. If *both* roots hold a profile with an account (a stale
+    # Three roots are probed, in this order: **snap**
+    # (+~/snap/thunderbird/common/.thunderbird+), **apt** (+~/.thunderbird+,
+    # any distro's package) and **xdg** (+$XDG_CONFIG_HOME/thunderbird+,
+    # +~/.config/thunderbird+ by default), where a recent Thunderbird puts its
+    # profile unless +~/.thunderbird+ exists. Thunderbird's own Flatpak is out
+    # of scope.
+    #
+    # A profile with no mail account (Thunderbird started once, its account
+    # wizard closed) doesn't count. If *two* roots hold a profile with an account (a stale
     # apt profile left behind by an apt→snap migration is the common case),
     # discovery raises rather than guess which is live — the one-time fix
     # (delete the obsolete root) beats a liveness heuristic that guesses
     # wrong exactly there. An explicit +profile_dir:+ override bypasses all
-    # of this.
+    # of this. Discovery only reads, so a read-only profile is fine.
     #
     # == Implementation details
     #
@@ -34,26 +38,33 @@ module Pikuri
     # +~/snap/thunderbird/common/.thunderbird -> ~/.thunderbird+, so both
     # roots are one directory and one profile, found as +:snap+.
     #
-    # Within a root, the active profile is the +profiles.ini+ section with
-    # +Default=1+ (or the sole profile when there's exactly one and none is
-    # marked default); +Path+ is resolved relative to the ini's directory
-    # when +IsRelative=1+. The confirmed real-world ini has no +[Install…]+
-    # sections (Firefox's per-install default mechanism), so the plain
-    # +Default=1+ scan suffices.
+    # Within a root, the active profile is the one an +[Install<hash>]+
+    # section of +profiles.ini+ names, a section per Thunderbird installation:
+    #
+    #   [Profile0]
+    #   Path=1mvs582m.default-release
+    #   [Install3DDF446CE6CB1A45]
+    #   Default=1mvs582m.default-release     # in use
+    #   [Profile1]
+    #   Path=nucle2h5.default
+    #   Default=1                            # never used, and empty
+    #
+    # When these sections name different profiles, the only one with a mail
+    # account wins, else discovery raises. An ini without them (an older
+    # Thunderbird's) falls back to +Default=1+, or to the sole profile when
+    # there's exactly one and none is marked default. +Path+ is relative to
+    # the ini's directory unless +IsRelative=0+.
     #
     # A mail account is a +mail.server.serverN.type+ in +prefs.js+ other
     # than +none+, which is Local Folders: every profile gets those on first
     # start, so a +Mail/+ directory proves nothing. Nor does a missing Gloda
     # index — a real profile has none until its first indexing finishes.
     class Profile
-      # @return [String] snap install root (confirmed on a live box).
+      # @return [String] the snap's root.
       SNAP_ROOT = File.expand_path('~/snap/thunderbird/common/.thunderbird')
 
-      # @return [String] apt/deb install root (recalled).
+      # @return [String] the root of a distro's package (deb, rpm).
       APT_ROOT = File.expand_path('~/.thunderbird')
-
-      # @return [Hash{Symbol => String}] probed roots in preference order.
-      ROOTS = { snap: SNAP_ROOT, apt: APT_ROOT }.freeze
 
       # Raised when discovery is ambiguous or an override is unusable — the
       # message names the offending paths and the fix. Not recoverable by
@@ -63,7 +74,7 @@ module Pikuri
       # @return [String] absolute path of the resolved profile directory.
       attr_reader :dir
 
-      # @return [Symbol] +:snap+, +:apt+, or +:override+ — which root this
+      # @return [Symbol] +:snap+, +:apt+, +:xdg+ or +:override+ — which root this
       #   came from. Drives {#outbox_dir} (snap confinement differs).
       attr_reader :variant
 
@@ -79,9 +90,9 @@ module Pikuri
       #   preference order; the spec points it at temp dirs.
       # @return [Profile, nil] the resolved profile, or +nil+ if none found.
       # @raise [DiscoveryError] if +profile_dir+ isn't a directory, if two
-      #   roots hold a profile with a mail account, or if a root has several
-      #   profiles and none is marked +Default=1+.
-      def self.discover(profile_dir: nil, roots: ROOTS)
+      #   roots hold a profile with a mail account, or if a root's
+      #   +profiles.ini+ doesn't say which of its profiles is in use.
+      def self.discover(profile_dir: nil, roots: default_roots)
         return from_override(profile_dir) if profile_dir
 
         present = roots.select { |_, root| File.file?(File.join(root, 'profiles.ini')) }
@@ -101,8 +112,18 @@ module Pikuri
         live.first || present.first
       end
 
+      # The install roots {.discover} probes, in preference order.
+      #
+      # @return [Hash{Symbol => String}] variant => absolute path.
+      def self.default_roots
+        config = ENV['XDG_CONFIG_HOME'].to_s
+        # Thunderbird ignores a relative one too, as the XDG spec asks.
+        config = File.expand_path('~/.config') unless config.start_with?('/')
+        { snap: SNAP_ROOT, apt: APT_ROOT, xdg: File.join(config, 'thunderbird') }
+      end
+
       # @param dir [String] resolved profile directory (absolute).
-      # @param variant [Symbol] originating root (+:snap+/+:apt+/+:override+).
+      # @param variant [Symbol] originating root (+:snap+/+:apt+/+:xdg+/+:override+).
       # @return [Profile]
       def initialize(dir:, variant:)
         @dir = dir
@@ -164,7 +185,7 @@ module Pikuri
       # +design/architecture.md+ § "Platform confinement"); we stage instead in
       # the variant's own readable root: the snap-owned data area for +:snap+
       # (readable regardless of the dotfile rule), the unconfined profile dir
-      # for +:apt+/+:override+. {#stage} writes there.
+      # for the others. {#stage} writes there.
       #
       # @return [String] +…/snap/thunderbird/common/pikuri-outbox+ or
       #   +<profile>/pikuri-outbox+.
@@ -212,36 +233,78 @@ module Pikuri
       # @raise [DiscoveryError] on an unresolvable / ambiguous ini.
       def self.resolve_within(root)
         ini_path = File.join(root, 'profiles.ini')
-        section = default_section(parse_ini(File.read(ini_path)), ini_path)
-        path = section['Path'] or
-          raise DiscoveryError, "#{ini_path}: chosen profile has no Path= key."
-
-        # IsRelative defaults to relative; only an explicit 0 means absolute.
-        section['IsRelative'] == '0' ? File.expand_path(path) : File.join(root, path)
-      end
-      private_class_method :resolve_within
-
-      # Pick the active profile section: the one with +Default=1+, or the
-      # sole profile when exactly one exists and none is marked default.
-      #
-      # @param sections [Hash{String => Hash}] parsed ini.
-      # @param ini_path [String] for error messages.
-      # @return [Hash{String => String}] the chosen +[ProfileN]+ section.
-      # @raise [DiscoveryError] on zero profiles, or several with no default.
-      def self.default_section(sections, ini_path)
+        sections = parse_ini(File.read(ini_path))
         profiles = sections.select { |name, _| name.start_with?('Profile') }.values
         raise DiscoveryError, "#{ini_path}: no [Profile…] sections." if profiles.empty?
 
+        installs = sections.select { |name, _| name.start_with?('Install') }.values
+        in_use = installs.filter_map { |s| s['Default'] }.uniq
+        section = in_use.empty? ? default_section(profiles, ini_path) : install_section(profiles, in_use, ini_path)
+        section_dir(section, ini_path)
+      end
+      private_class_method :resolve_within
+
+      # Pick the profile the +[Install…]+ sections name.
+      #
+      # @param profiles [Array<Hash{String => String}>] the +[ProfileN]+ sections.
+      # @param in_use [Array<String>] the distinct +Default=+ values of the
+      #   +[Install…]+ sections, each written as its profile's +Path=+.
+      # @param ini_path [String] resolves the paths, and for error messages.
+      # @return [Hash{String => String}] the chosen +[ProfileN]+ section.
+      # @raise [DiscoveryError] when they name no listed profile, or several of
+      #   which not exactly one has a mail account.
+      def self.install_section(profiles, in_use, ini_path)
+        named = profiles.select { |s| in_use.include?(s['Path']) }
+        if named.empty?
+          raise DiscoveryError,
+                "#{ini_path}: its [Install…] sections name #{in_use.join(', ')}, which no [Profile…] section " \
+                'lists. Pass profile_dir: to pick a profile.'
+        end
+        return named.first if named.size == 1
+
+        live = named.select { |s| new(dir: section_dir(s, ini_path), variant: :override).mail_account? }
+        return live.first if live.size == 1
+
+        raise DiscoveryError,
+              "#{ini_path}: its [Install…] sections name several profiles (#{labels(named)}), and " \
+              "#{live.empty? ? 'none' : 'more than one'} has a mail account. Pass profile_dir: to pick one."
+      end
+      private_class_method :install_section
+
+      # Pick the active profile when no +[Install…]+ section names one.
+      #
+      # @param profiles [Array<Hash{String => String}>] the +[ProfileN]+ sections.
+      # @param ini_path [String] for error messages.
+      # @return [Hash{String => String}] the chosen +[ProfileN]+ section.
+      # @raise [DiscoveryError] on several profiles with no default.
+      def self.default_section(profiles, ini_path)
         default = profiles.find { |s| s['Default'] == '1' }
         return default if default
         return profiles.first if profiles.size == 1
 
-        names = profiles.map { |s| s['Name'] || s['Path'] }.join(', ')
         raise DiscoveryError,
-              "#{ini_path}: several profiles (#{names}) and none is Default=1. " \
+              "#{ini_path}: several profiles (#{labels(profiles)}) and none is Default=1. " \
               'Pass profile_dir: to pick one.'
       end
       private_class_method :default_section
+
+      # @param section [Hash{String => String}] a +[ProfileN]+ section.
+      # @param ini_path [String] the ini a relative +Path+ is resolved beside.
+      # @return [String] the profile's absolute directory.
+      # @raise [DiscoveryError] when the section has no +Path=+.
+      def self.section_dir(section, ini_path)
+        path = section['Path'] or
+          raise DiscoveryError, "#{ini_path}: chosen profile has no Path= key."
+
+        # IsRelative defaults to relative; only an explicit 0 means absolute.
+        section['IsRelative'] == '0' ? File.expand_path(path) : File.join(File.dirname(ini_path), path)
+      end
+      private_class_method :section_dir
+
+      # @param profiles [Array<Hash{String => String}>]
+      # @return [String] their names, for an error message.
+      def self.labels(profiles) = profiles.map { |s| s['Name'] || s['Path'] }.join(', ')
+      private_class_method :labels
 
       # Minimal INI parse: +[Section]+ headers + +key=value+ lines. Blank
       # lines and +;+/+#+ comments ignored; values keep their case.

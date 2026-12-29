@@ -26,7 +26,8 @@ reply, so an assistant manipulated by a message it read can leave it out. See
 
 ## Requirements
 
-- Linux, with Thunderbird installed (snap or apt).
+- Linux, with Thunderbird installed as a snap or from your distro's packages
+  (Thunderbird's Flatpak isn't supported).
 - For mail search: Thunderbird's global search index (Gloda) enabled — the
   default.
 - To find deleted mail too: right-click the account's Trash folder in

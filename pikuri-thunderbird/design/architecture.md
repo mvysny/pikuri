@@ -293,9 +293,12 @@ elsewhere (`D_thunderbird_handoff`); each tool's rationale is in its class yardo
 {Pikuri::Thunderbird::Profile} never guesses: it resolves one profile
 unambiguously (parsing `profiles.ini`), raises with a fix if two install
 roots both hold a profile with a mail account (a stale apt profile left after
-an apt→snap migration), or returns `nil` (tools simply not registered) when Thunderbird
-isn't installed. An explicit `profile_dir:` override bypasses discovery.
-Linux snap and apt roots are supported; flatpak is out of scope.
+an apt→snap migration) or one root's `profiles.ini` names several in use, or
+returns `nil` (tools simply not registered) when Thunderbird isn't installed. An explicit `profile_dir:` override bypasses discovery.
+It probes the snap's root, `~/.thunderbird` and `$XDG_CONFIG_HOME/thunderbird`;
+Thunderbird's own flatpak is out of scope. It only reads, so a host can mount
+the profile read-only; staging a hand-off ({Pikuri::Thunderbird::Profile#stage})
+does write there, outside the snap.
 
 ## Storage landscape (empirically confirmed)
 
@@ -315,13 +318,29 @@ attachments are still checked only on that one install.
 
 ### Profile & install roots
 
-- `profiles.ini` is a small INI; the active profile is the `Default=1`
-  section (`Path`, relative when `IsRelative=1`). The confirmed real file has
-  **no `[Install…]` sections** (Firefox's per-install mechanism), so the plain
-  `Default=1` scan suffices.
-- Roots: **snap** `~/snap/thunderbird/common/.thunderbird/` (confirmed),
-  **apt** `~/.thunderbird/` (recalled). Flatpak
-  (`~/.var/app/org.mozilla.Thunderbird/…`) is out of scope.
+- `profiles.ini` is a small INI: a `[ProfileN]` section per profile (`Path`,
+  relative when `IsRelative=1`) and, on some installs, an `[Install<hash>]`
+  section per Thunderbird installation, whose `Default=` repeats the `Path` of
+  the profile that installation uses. The snap probed above has none, and
+  there `Default=1` marks the active profile. **Where `[Install…]` exists,
+  `Default=1` misleads:** a first start of Fedora 45's 162.0 creates two
+  profiles, uses `default-release`, names it in `[Install…]`, and marks the
+  other, empty one `Default=1`.
+- What 162.0 does with an ini it didn't write (2026-12-29, headless, scratch
+  homes): with no `[Install…]`, it adopts the `Default=1` profile if that was
+  ever used, and otherwise creates a new one; with an `[Install…]` naming an
+  unlisted profile it opens none, so discovery raises there too. An absolute
+  profile's `[Install…]` `Default=` is the absolute path.
+- Roots: **snap** `~/snap/thunderbird/common/.thunderbird/`, **apt** (any
+  distro's package) `~/.thunderbird/`, **xdg** `$XDG_CONFIG_HOME/thunderbird/`.
+  Flatpak (`~/.var/app/org.mozilla.Thunderbird/…`) is out of scope.
+- **`~/.thunderbird` wins whenever it exists**, even empty, even beside a
+  profile already in the xdg root; only without it does 162.0 use the xdg root.
+  It follows an absolute `XDG_CONFIG_HOME` and takes `~/.config` for a relative
+  one. Not tried: whether a newer snap moved its root likewise.
+- In a host's own Flatpak `XDG_CONFIG_HOME` is the app's folder, but
+  `--filesystem=xdg-config/thunderbird:ro` mounts the user's folder there as
+  well as at its real path (Flatpak 1.18.6), so discovery needs no special case.
 - `.parentlock` at the profile root is Thunderbird's running-instance lock — a
   cheap "is TB open?" probe. The `lock` symlink beside it (`lock ->
   <ip>:+<pid>`) **outlives a clean exit**, so its presence proves nothing.
@@ -912,7 +931,7 @@ demo home's own build reuses it. Measured on 159: 201 message copies sync and in
 ~9 s, a cached build takes 2 s.
 
 **The guard.** Every demo directory carries a `.pikuri-demo` marker. The build refuses while
-either root holds an unmarked profile, or while Thunderbird runs, and checks the demo home's
+any root holds an unmarked profile, or while Thunderbird runs, and checks the demo home's
 own guard (`~/Documents` non-empty and unmarked) before writing anything; it never deletes
 anything unmarked and never stops a Thunderbird it didn't start.
 

@@ -32,7 +32,7 @@ describe Pikuri::Thunderbird::Profile do
       end
     end
 
-    def roots = { snap: File.join(@home, 'snap'), apt: File.join(@home, 'apt') }
+    def roots = %i[snap apt xdg].to_h { |variant| [variant, File.join(@home, variant.to_s)] }
 
     # A root holding one Default=1 profile; +account_type:+ nil writes no prefs.js.
     def make_root(root, account_type: 'imap')
@@ -55,6 +55,30 @@ describe Pikuri::Thunderbird::Profile do
       profile = Profile.discover(roots: roots)
       assert_equal File.join(roots[:apt], 'p.default'), profile.dir
       assert_equal :apt, profile.variant
+    end
+
+    it 'finds a profile in the xdg root, passing over a ~/.thunderbird without one' do
+      FileUtils.mkdir_p(roots[:apt])
+      make_root(roots[:xdg])
+      assert_equal :xdg, Profile.discover(roots: roots).variant
+    end
+
+    it 'raises when ~/.thunderbird and the xdg root both hold a mail account' do
+      make_root(roots[:apt])
+      make_root(roots[:xdg])
+      error = assert_raises(Profile::DiscoveryError) { Profile.discover(roots: roots) }
+      assert_includes error.message, roots[:xdg]
+    end
+
+    it 'reads a read-only root, writing nothing' do
+      make_root(roots[:xdg])
+      before = Dir.glob('**/*', File::FNM_DOTMATCH, base: @home)
+      dirs = [roots[:xdg], File.join(roots[:xdg], 'p.default')]
+      FileUtils.chmod(0o500, dirs)
+      assert_equal :xdg, Profile.discover(roots: roots).variant
+      assert_equal before, Dir.glob('**/*', File::FNM_DOTMATCH, base: @home)
+    ensure
+      FileUtils.chmod(0o700, dirs) if dirs
     end
 
     it 'treats a snap root symlinked to the apt root as one profile' do
@@ -82,6 +106,34 @@ describe Pikuri::Thunderbird::Profile do
       make_root(roots[:apt], account_type: 'pop3')
       error = assert_raises(Profile::DiscoveryError) { Profile.discover(roots: roots) }
       assert_includes error.message, roots[:apt]
+    end
+  end
+
+  describe '.default_roots' do
+    around do |example|
+      saved = ENV['XDG_CONFIG_HOME']
+      example.run
+    ensure
+      ENV['XDG_CONFIG_HOME'] = saved
+    end
+
+    def xdg_root(config_home)
+      ENV['XDG_CONFIG_HOME'] = config_home
+      Profile.default_roots.fetch(:xdg)
+    end
+
+    it 'follows XDG_CONFIG_HOME' do
+      assert_equal '/elsewhere/config/thunderbird', xdg_root('/elsewhere/config')
+    end
+
+    it 'takes ~/.config when XDG_CONFIG_HOME is unset, empty or relative' do
+      [nil, '', 'config'].each do |value|
+        assert_equal File.expand_path('~/.config/thunderbird'), xdg_root(value)
+      end
+    end
+
+    it 'probes ~/.thunderbird before the xdg root, as Thunderbird does' do
+      assert_equal %i[snap apt xdg], Profile.default_roots.keys
     end
   end
 
@@ -120,6 +172,11 @@ describe Pikuri::Thunderbird::Profile do
         profile = Profile.discover(profile_dir: dir)
         assert_equal File.join(dir, 'pikuri-outbox'), profile.outbox_dir
       end
+    end
+
+    it 'stages under the profile dir for an xdg profile (unconfined)' do
+      profile = Profile.new(dir: '/home/x/.config/thunderbird/p', variant: :xdg)
+      assert_equal '/home/x/.config/thunderbird/p/pikuri-outbox', profile.outbox_dir
     end
 
     it 'stages in the snap-owned data area for a snap profile (dotfile-safe)' do
@@ -177,6 +234,94 @@ describe Pikuri::Thunderbird::Profile do
       Dir.mktmpdir do |root|
         write_ini(root, "[Profile0]\nPath=/abs/profile\nIsRelative=0\nDefault=1\n")
         assert_equal '/abs/profile', Profile.send(:resolve_within, root)
+      end
+    end
+
+    it 'prefers the profile [Install…] names over the empty Default=1 one' do
+      Dir.mktmpdir do |root|
+        # Verbatim from Fedora's Thunderbird 162.0 after a first start.
+        write_ini(root, <<~INI)
+          [General]
+          StartWithLastProfile=1
+          Version=2
+
+          [Profile0]
+          Name=default-release
+          IsRelative=1
+          Path=1mvs582m.default-release
+
+          [Install3DDF446CE6CB1A45]
+          Default=1mvs582m.default-release
+          Locked=1
+
+          [Profile1]
+          Name=default
+          IsRelative=1
+          Path=nucle2h5.default
+          Default=1
+        INI
+        assert_equal File.join(root, '1mvs582m.default-release'), Profile.send(:resolve_within, root)
+      end
+    end
+
+    it 'matches an absolute profile that [Install…] names' do
+      Dir.mktmpdir do |root|
+        write_ini(root, "[InstallA]\nDefault=/abs/used\n[Profile0]\nPath=/abs/used\nIsRelative=0\n" \
+                        "[Profile1]\nPath=other\nDefault=1\n")
+        assert_equal '/abs/used', Profile.send(:resolve_within, root)
+      end
+    end
+
+    it 'raises when [Install…] names a profile that is not listed' do
+      Dir.mktmpdir do |root|
+        write_ini(root, "[InstallA]\nDefault=gone\n[Profile0]\nPath=other\nDefault=1\n")
+        error = assert_raises(Profile::DiscoveryError) { Profile.send(:resolve_within, root) }
+        assert_includes error.message, 'gone'
+      end
+    end
+
+    describe 'with several [Install…] sections' do
+      around do |example|
+        Dir.mktmpdir do |root|
+          @root = root
+          example.run
+        end
+      end
+
+      # Profiles one, two and an unused Default=1; +installs+ names the one each
+      # installation uses, +accounts+ those with a mail account.
+      def resolve(installs:, accounts:)
+        write_ini(@root, installs.each_with_index.map { |path, i| "[Install#{i}]\nDefault=#{path}\n" }.join + <<~INI)
+          [Profile0]
+          Path=one
+          [Profile1]
+          Path=two
+          [Profile2]
+          Path=unused
+          Default=1
+        INI
+        accounts.each do |path|
+          FileUtils.mkdir_p(File.join(@root, path))
+          File.write(File.join(@root, path, 'prefs.js'), %(user_pref("mail.server.server2.type", "imap");\n))
+        end
+        Profile.send(:resolve_within, @root)
+      end
+
+      it 'takes the profile they agree on' do
+        assert_equal File.join(@root, 'two'), resolve(installs: %w[two two], accounts: [])
+      end
+
+      it 'takes the only one of theirs with a mail account' do
+        assert_equal File.join(@root, 'two'), resolve(installs: %w[one two], accounts: %w[two unused])
+      end
+
+      it 'raises when several of theirs have a mail account' do
+        error = assert_raises(Profile::DiscoveryError) { resolve(installs: %w[one two], accounts: %w[one two]) }
+        assert_includes error.message, 'one, two'
+      end
+
+      it 'raises when none of theirs has a mail account' do
+        assert_raises(Profile::DiscoveryError) { resolve(installs: %w[one two], accounts: %w[unused]) }
       end
     end
   end

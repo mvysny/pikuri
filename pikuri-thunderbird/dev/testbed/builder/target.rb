@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require 'open3'
+require 'pikuri-thunderbird'
 
 module Pikuri
   module Demo
@@ -14,15 +15,14 @@ module Pikuri
     # pikuri's auto-discovery and the hand-offs' plain +thunderbird <arg>+ both
     # land in it.
     #
-    # The profile carries {Home::MARKER}. The build refuses while either
+    # The profile carries {Home::MARKER}. The build refuses while any
     # Thunderbird root holds a profile without it, or while Thunderbird runs.
     # It never deletes an unmarked directory and never offers to.
     class Target
-      # Thunderbird's two install roots, as pikuri's +Profile+ probes them.
-      ROOTS = {
-        snap: File.expand_path('~/snap/thunderbird/common/.thunderbird'),
-        apt: File.expand_path('~/.thunderbird')
-      }.freeze
+      # @return [Hash{Symbol => String}] the roots pikuri probes. A profile in
+      #   the +:xdg+ one must stop the build too: writing the demo's
+      #   +~/.thunderbird+ would switch Thunderbird over to it.
+      ROOTS = Pikuri::Thunderbird::Profile.default_roots.freeze
 
       # The profile's directory name.
       PROFILE_NAME = 'pikuri-demo'
