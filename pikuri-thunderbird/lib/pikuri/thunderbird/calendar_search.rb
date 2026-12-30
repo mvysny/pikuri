@@ -15,16 +15,26 @@ module Pikuri
     # Thunderbird keeps a CalDAV calendar's events *in memory only* unless
     # "Offline Support" is enabled, so a calendar can look full in the UI yet
     # have nothing on disk. It also switches a calendar off by itself, after a
-    # failed login for example. Every result names those calendars and what to do,
-    # or the model would call a day free that isn't. The backend doesn't tell which
-    # of the two it is, so the note covers both. A calendar that the user switched
-    # off is neither searched nor named.
+    # failed login for example. Every result names those calendars, and for each of
+    # the two what to do, or the model would call a day free that isn't. A calendar
+    # that the user switched off is neither searched nor named.
     #
     # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Calendar}
     # backend it queries locks; see that class's +== Sharing+.
     class CalendarSearch < Pikuri::Tool
       DEFAULT_LIMIT = 15
       MAX_LIMIT = 50
+
+      # @return [Hash{Symbol => String}] by {ThunderbirdDesktop::Calendar::Unsearched#reason},
+      #   why such calendars weren't searched and what the user can do about it.
+      UNSEARCHED_HELP = {
+        not_stored: "Thunderbird doesn't store the events on this computer. To include them: in Thunderbird, " \
+                    'right-click the calendar, Properties, tick "Offline Support".',
+        switched_off: 'Thunderbird switched the calendar off by itself, after a failed login for example. To include ' \
+                      'it: in Thunderbird, right-click the calendar, Properties, switch it on; if that can\'t be done ' \
+                      'there, the add-on that provides the calendar is missing and has to be installed or enabled again.'
+      }.freeze
+      private_constant :UNSEARCHED_HELP
 
       # @return [String] opencode-shape description.
       DESCRIPTION = <<~DESC
@@ -127,15 +137,15 @@ module Pikuri
       # On every result, not only an empty one: a day with one event found can
       # hold more in a calendar that wasn't searched.
       #
-      # @param names [Array<String>] from {ThunderbirdDesktop::Calendar::Page#unsearched_calendars}.
+      # @param calendars [Array<ThunderbirdDesktop::Calendar::Unsearched>]
       # @return [String, nil] +nil+ when every calendar was searched.
-      def self.unsearched_note(names)
-        return if names.empty?
+      def self.unsearched_note(calendars)
+        return if calendars.empty?
 
-        "Not searched: #{names.join(', ')}. Thunderbird either doesn't store the events of such a calendar on this " \
-          'computer, or switched the calendar off by itself, after a failed login for example, so there may be more ' \
-          'than found here. Tell the user so, and how to include it: in Thunderbird, right-click the calendar, ' \
-          'Properties, switch the calendar on if it is off, and tick "Offline Support" if it isn\'t ticked.'
+        lines = calendars.group_by(&:reason).map do |reason, group|
+          "- #{group.map(&:name).join(', ')}: #{UNSEARCHED_HELP.fetch(reason)}"
+        end
+        ['Not searched, so there may be more than found here. Tell the user so, and how to include it:', *lines].join("\n")
       end
       private_class_method :unsearched_note
 

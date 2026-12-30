@@ -240,26 +240,21 @@ describe 'pikuri-thunderbird tools' do
 
         fake.unsearched_calendar('Family')
         %w[standup anything].each do |query|
-          assert_match(/\n\nNot searched: Family\. .*Offline Support/, tool.run('query' => query).to_s)
+          out = tool.run('query' => query).to_s
+          assert_match(/\n\nNot searched, .*\n- Family: .*Offline Support/, out)
+          refute_match(/switched the calendar off/, out)
         end
       end
     end
 
-    it 'names a calendar that Thunderbird switched off by itself, and says to switch it on' do
+    it 'says what to do about each calendar it could not search, by the reason' do
       with_reader do |fake, reader|
-        fake.event(title: 'Team standup', start: Time.utc(2026, 5, 1, 12))
-        # As Thunderbird writes it after a failed login; the user's own choice is a bare true.
-        { 'Work' => '"true"', 'Hobby' => 'true' }.each do |name, disabled|
-          File.write(fake.profile.prefs_path, <<~JS, mode: 'a')
-            user_pref("calendar.registry.#{name}.name", "#{name}");
-            user_pref("calendar.registry.#{name}.type", "caldav");
-            user_pref("calendar.registry.#{name}.uri", "https://dav.example.com/#{name}/");
-            user_pref("calendar.registry.#{name}.cache.enabled", true);
-            user_pref("calendar.registry.#{name}.disabled", #{disabled});
-          JS
-        end
-        tool = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar)
-        assert_match(/\n\nNot searched: Work\. .*failed login.*switch the calendar on/, tool.run('query' => 'standup').to_s)
+        fake.unsearched_calendar('Family')
+        fake.unsearched_calendar('Work', reason: :switched_off)
+        fake.unsearched_calendar('Chess club')
+        out = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar).run('query' => 'standup').to_s
+        assert_match(/^- Family, Chess club: .*tick "Offline Support"\.$/, out)
+        assert_match(/^- Work: .*failed login.*switch it on/, out)
       end
     end
 
