@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/mvysny/thunderbird_desktop.git
-  revision: fa704ebabbcc5473c6662116cd253cd5017f15ba
+  revision: 3e950a1e00ae5b0cf06a271e946df00733627816
   branch: master
   specs:
     thunderbird_desktop (0.1.0)
@@ -55,7 +55,7 @@ PATH
   specs:
     pikuri-thunderbird (0.2.0)
       pikuri-core (= 0.2.0)
-      thunderbird_desktop (~> 0.1)
+      thunderbird_desktop (~> 0.1.0)
       tzinfo (~> 2.0)
 
 PATH

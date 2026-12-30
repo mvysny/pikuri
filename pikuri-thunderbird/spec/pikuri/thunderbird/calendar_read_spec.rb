@@ -8,7 +8,7 @@ describe Pikuri::Thunderbird::CalendarRead do
   # @return [String] an event with these attendees, as the tool words it.
   def read_with(attendees)
     event = ThunderbirdDesktop::Calendar::Event.new(
-      id: 'c/e', title: 'All Hands', start: Time.utc(2026, 5, 1, 7), finish: Time.utc(2026, 5, 1, 8), start_tz: 'UTC',
+      id: 'c/e', calendar: 'Work', title: 'All Hands', start: Time.utc(2026, 5, 1, 7), finish: Time.utc(2026, 5, 1, 8), start_tz: 'UTC',
       finish_tz: 'UTC', all_day: false, recurring: false, location: nil, description: nil, status: 'CONFIRMED', attendees:
     )
     backend = Object.new
@@ -47,9 +47,19 @@ describe Pikuri::Thunderbird::CalendarRead do
       tool = described_class.new(backend: reader.calendar)
       result = tool.run('event_id' => id)
       assert_equal 'Read 1 event', result.summary
-      ["Title: Team standup\n", "Where: Zoom\n", "Status: CONFIRMED\n", '- Bob <bob@example.com> — accepted', "\n\ndaily sync"]
+      ["Title: Team standup\n", "Calendar: Home\n", "Where: Zoom\n", "Status: CONFIRMED\n", '- Bob <bob@example.com> — accepted', "\n\ndaily sync"]
         .each { |text| assert_includes result.content, text }
       assert_match(/\AError: no event found/, tool.run('event_id' => 'nope').to_s)
+    end
+  end
+
+  it 'reads the occurrence the search found, not the series\' current one' do
+    with_reader do |fake, reader|
+      fake.event(title: 'Weekly sync', start: Time.utc(2026, 5, 8, 12), repeats: 'FREQ=WEEKLY')
+      found = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar)
+                                                 .run('after' => '2026-06-05', 'before' => '2026-06-05').content
+      assert_includes described_class.new(backend: reader.calendar).run('event_id' => found[/^  id: (.+)$/, 1]).content,
+                      'When: 2026-06-05'
     end
   end
 

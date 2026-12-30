@@ -206,7 +206,7 @@ describe 'pikuri-thunderbird tools' do
     it 'lists matching events' do
       with_standups do |tool|
         out = tool.run('query' => 'team').to_s
-        assert_match(/\A1 event \(all shown\):\n\nTeam standup\n  when: 2026-05-0.*  \|  where: Zoom\n  id: \S+\z/, out)
+        assert_match(/\A1 event \(all shown\):\n\nTeam standup\n  when: 2026-05-0.*  \|  where: Zoom  \|  calendar: Home\n  id: \S+\z/, out)
       end
     end
 
@@ -232,10 +232,25 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
-    it 'guides the user to enable Offline Support when nothing is cached' do
-      with_reader do |_, reader|
+    it 'names the calendars it could not search, whether it found something or not' do
+      with_reader do |fake, reader|
+        fake.event(title: 'Team standup', start: Time.utc(2026, 5, 1, 12))
         tool = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar)
-        assert_match(/Offline Support/, tool.run('query' => 'anything').to_s)
+        refute_match(/Not searched/, tool.run('query' => 'standup').to_s)
+
+        fake.unsearched_calendar('Family')
+        %w[standup anything].each do |query|
+          assert_match(/\n\nNot searched: Family\. .*Offline Support/, tool.run('query' => query).to_s)
+        end
+      end
+    end
+
+    it 'lists an event that began before the range and is still under way' do
+      with_reader do |fake, reader|
+        fake.event(title: 'Vacation', start: Time.new(2026, 7, 1), finish: Time.new(2026, 7, 14), all_day: true)
+        tool = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar)
+        assert_match(/Vacation/, tool.run('after' => '2026-07-10', 'before' => '2026-07-10').to_s)
+        assert_match(/No events found/, tool.run('after' => '2026-07-15', 'before' => '2026-07-15').to_s)
       end
     end
   end

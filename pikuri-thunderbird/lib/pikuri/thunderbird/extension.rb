@@ -23,9 +23,9 @@ module Pikuri
     #   with no offline copy per call, so it needs no store probe of its own. Contact search is a pure read that resolves a name
     #   to addresses; it rides Gloda's presence, not the +allow_compose_mail:+ flag.
     # * calendar search + read — registered *whenever a profile is found*,
-    #   even with nothing cached: the empty state is self-explaining (the
-    #   tool tells the user to enable Offline Support), which a bare
-    #   "not registered" could not.
+    #   even with nothing cached: a search names the calendars it couldn't see
+    #   and how to turn on their Offline Support, which a bare "not registered"
+    #   could not.
     #
     # == Wiring fewer surfaces
     #

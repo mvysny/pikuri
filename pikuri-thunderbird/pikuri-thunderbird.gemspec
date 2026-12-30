@@ -57,7 +57,7 @@ Gem::Specification.new do |spec|
 
   # Everything that knows Thunderbird: its profile, search index, mail and
   # calendar stores, and how to open a draft in it. Versioned on its own.
-  spec.add_dependency 'thunderbird_desktop', '~> 0.1'
+  spec.add_dependency 'thunderbird_desktop', '~> 0.1.0'
 
   # Shows an event on its own zone's clock beside the machine's.
   spec.add_dependency 'tzinfo', '~> 2.0'

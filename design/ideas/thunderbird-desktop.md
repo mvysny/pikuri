@@ -22,8 +22,8 @@ click that makes a draft safe.
      `IcsEvent` by their old names, and a `Handoff` with `launcher:`, now `drafts:`.
    - Its `Gemfile` needs the gem's git line too, as pikuri's repo no longer holds it.
    - Its evals (`dev/puri/eval`) run on the testbed that pikuri dropped, and its README sends people there.
-3. **The entries of `decisions.md`** about Thunderbird itself move with what they explain:
-   `D_thunderbird_attachment_bytes`, `D_recurrence_expansion`, and parts of `D_mail_folder_names`,
+3. **The entries of `decisions.md`** about Thunderbird itself go, as the gem's own `design/decisions.md` has
+   them now: `D_thunderbird_attachment_bytes`, `D_recurrence_expansion`, and parts of `D_mail_folder_names`,
    `D_attachment_path_handle` and `D_gloda_locks_mcp_does_not`.
 4. **Say that the gem is part of what you read** (`D_read_what_you_run`): the lines left pikuri's count, not the
    reader's evening.

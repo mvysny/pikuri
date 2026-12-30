@@ -70,8 +70,8 @@ end
 ```
 
 Mail tools register only when the Gloda index is present; calendar tools
-register whenever a profile is found (and guide you to enable Offline Support
-if nothing is cached yet). To add an outbound hand-off, pass
+register whenever a profile is found (and name the calendars whose Offline
+Support is off, so whose events they can't see). To add an outbound hand-off, pass
 `Extension.new(allow_compose_mail: true)` (draft a message or a reply) or
 `allow_create_calendar_event: true` (draft a calendar event) — each stays off
 unless you ask for it, and your `system_prompt` should then tell the model it

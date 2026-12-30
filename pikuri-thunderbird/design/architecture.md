@@ -307,4 +307,5 @@ them:
   tell.
 - **A body cut at Gloda's 20 KB ends with a note** to open it in Thunderbird. It isn't completed from the
   mbox: a mail that long is rare, and it would cost a store scan per read.
-- **The calendar tools register even with nothing cached**, and explain the empty state.
+- **The calendar tools register even with nothing cached**, and every search names the calendars it couldn't
+  see, and how to include them.

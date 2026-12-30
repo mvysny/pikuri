@@ -23,10 +23,10 @@ module Pikuri
 
       # @return [String] opencode-shape description.
       DESCRIPTION = <<~DESC
-        Read one Thunderbird calendar event in full (title, when, where, status, attendees with their RSVP, and description).
+        Read one Thunderbird calendar event in full (title, when, calendar, where, status, attendees with their RSVP, and description).
 
         Usage:
-        - Pass the id from a result of the `thunderbird_calendar_search` tool.
+        - Pass the id from a result of the `thunderbird_calendar_search` tool. Of a repeating event it names the one occurrence found.
       DESC
 
       # @param backend [ThunderbirdDesktop::Calendar] the calendar backend.
@@ -37,7 +37,7 @@ module Pikuri
           name: 'thunderbird_calendar_read',
           description: DESCRIPTION,
           parameters: Parameters.build { |p|
-            p.required_string :event_id, 'The id from a search result, whole, e.g. "4f1c-88/abc123@example.com".'
+            p.required_string :event_id, 'The id from a search result, whole, e.g. "4f1c-88@1798448400/abc123@example.com".'
           },
           execute: lambda { |event_id:|
             CalendarRead.run_read(backend: @backend, event_id:)
@@ -57,6 +57,7 @@ module Pikuri
           "Title: #{ev.title}",
           "When: #{DateHelpers.when_label(ev)}",
           *('Repeats: yes' if ev.recurring?),
+          *("Calendar: #{ev.calendar}" if ev.calendar),
           "Where: #{ev.location.to_s.strip.empty? ? '(none)' : ev.location.strip}",
           "Status: #{ev.status || '(none)'}",
           *attendee_lines(ev.attendees),

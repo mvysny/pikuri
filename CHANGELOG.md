@@ -52,6 +52,9 @@ march on.
 - Fix drafts opening in Thunderbird's default profile when `Extension.new(profile_dir:)` picked another.
 - `thunderbird_mail_compose` refuses a recipient that isn't one bare address, `Mira <mira@lumo.example>` say, since Thunderbird can read an odd one as two recipients.
 - `thunderbird_mail_reply` leaves out an original's recipient whose address a draft can't carry, and says how many it left out.
+- Fix `thunderbird_calendar_search` with an `after` missing what is already under way, such as a vacation begun last week.
+- Fix `thunderbird_calendar_read` answering a recurring event's current occurrence, whichever one the search found: the id now names the occurrence.
+- `thunderbird_calendar_search` ends by naming the calendars it couldn't search, whose Offline Support is off, rather than only when no event at all was stored, and it and `thunderbird_calendar_read` say which calendar an event is in.
 
 ## [0.2.0] - 2026-11-22
 

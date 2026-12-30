@@ -10,28 +10,18 @@ module Pikuri
     # mirroring {MailSearch}: tighten it to AND and the model — primed by the
     # forgiving mail search — reads the sparser hits as "no such event".
     #
-    # == Empty-corpus guidance
+    # == Calendars that weren't searched
     #
     # Thunderbird keeps a CalDAV calendar's events *in memory only* unless
     # "Offline Support" is enabled, so a calendar can look full in the UI yet
-    # have nothing on disk. When no events are cached, this tool returns a
-    # self-fixing observation telling the user the one-click fix rather than a
-    # bare "no results" — and the same fact rides the description, so the LLM
-    # can advise proactively before any empty search.
+    # have nothing on disk. Every result names those calendars and the setting,
+    # or the model would call a day free that isn't.
     #
     # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Calendar}
     # backend it queries locks; see that class's +== Sharing+.
     class CalendarSearch < Pikuri::Tool
       DEFAULT_LIMIT = 15
       MAX_LIMIT = 50
-
-      # @return [String] the enable-Offline-Support guidance, reused by the
-      #   description and the empty-corpus observation.
-      OFFLINE_HINT =
-        'No calendar events are cached to disk. If Thunderbird shows events but ' \
-        'search finds none, enable Offline Support on each calendar ' \
-        '(right-click the calendar → Properties → Offline Support) so its events ' \
-        'are stored locally and become searchable.'
 
       # @return [String] opencode-shape description.
       DESCRIPTION = <<~DESC
@@ -43,7 +33,7 @@ module Pikuri
         - Each query word is matched independently (across title, description, and location) and events matching more of the words rank first — so extra words broaden the search and surface partial matches, they don't require every word. Matching ignores accents and case. To narrow, add a date range rather than more words.
         - Optionally restrict to recurring events (a repeating series) or single one-off events with the recurrence filter; omit it to get both.
         - Reads Thunderbird's on-disk calendar store — it never connects to any calendar server.
-        - Only events cached to disk are visible. A CalDAV calendar keeps events in memory unless its "Offline Support" is enabled (right-click the calendar → Properties → Offline Support); if a search comes back empty but the calendar looks full, that setting is why.
+        - When a calendar could not be searched, the result ends by saying so.
         - Read an event in full with the `thunderbird_calendar_read` tool.
       DESC
 
@@ -56,7 +46,7 @@ module Pikuri
           description: DESCRIPTION,
           parameters: Parameters.build { |p|
             p.optional_string :query, 'Words to find in event title/description/location, e.g. "standup". Omit to list everything in the date range.'
-            p.optional_string :after, 'Only events on/after this date, e.g. "2026-01-01".'
+            p.optional_string :after, 'Only events on/after this date, those already under way included, e.g. "2026-01-01".'
             p.optional_string :before, 'Only events on/before this date, e.g. "2026-12-31".'
             p.optional_enum :recurrence, 'Restrict by repetition: "recurring" for repeating series only, "single" for one-off events only. Omit for both.', values: %w[recurring single]
             p.optional_integer :limit, "Max events (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT}), e.g. 15."
@@ -88,13 +78,13 @@ module Pikuri
         page = backend.search(query: query.to_s, limit:, recurring:,
                               after: DateHelpers.parse_after(after), before: DateHelpers.parse_before(before))
         hits = page.hits
+        note = unsearched_note(page.unsearched_calendars)
         if hits.empty?
-          return Pikuri::Tool::Result.new(content: offline_or_no_match(backend, query),
-                                          summary: 'Found 0 events')
+          return Pikuri::Tool::Result.new(content: [no_match(query), *note].join("\n\n"), summary: 'Found 0 events')
         end
 
         Pikuri::Tool::Result.new(
-          content: [header(shown: hits.size, has_more: page.more?), *hits.map { |h| render(h) }].join("\n\n"),
+          content: [header(shown: hits.size, has_more: page.more?), *hits.map { |h| render(h) }, *note].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'event')}#{'+' if page.more?}"
         )
       rescue ArgumentError => e
@@ -121,24 +111,38 @@ module Pikuri
       end
       private_class_method :header
 
-      # Distinguish "no events cached at all" (fixable) from "no match". An
-      # empty query is a date-range listing, so its no-match line names the
+      # An empty query is a date-range listing, so its no-match line names the
       # range rather than an empty query string.
       #
+      # @param query [String, nil]
       # @return [String]
-      def self.offline_or_no_match(backend, query)
-        return OFFLINE_HINT if backend.event_count.zero?
-
+      def self.no_match(query)
         query.to_s.strip.empty? ? 'No events found in that date range.' : "No matching events found for #{query.inspect}."
       end
-      private_class_method :offline_or_no_match
+      private_class_method :no_match
 
+      # On every result, not only an empty one: a day with one event found can
+      # hold more in a calendar that wasn't searched.
+      #
+      # @param names [Array<String>] from {ThunderbirdDesktop::Calendar::Page#unsearched_calendars}.
+      # @return [String, nil] +nil+ when every calendar was searched.
+      def self.unsearched_note(names)
+        return if names.empty?
+
+        "Not searched: #{names.join(', ')}. Thunderbird doesn't store the events of such a calendar on this computer, " \
+          "so there may be more than found here. Tell the user so, and how to include it: in Thunderbird, " \
+          'right-click the calendar, Properties, tick "Offline Support".'
+      end
+      private_class_method :unsearched_note
+
+      # @param event [ThunderbirdDesktop::Calendar::Hit]
       # @return [String]
       def self.render(event)
         loc = event.location.to_s.strip
         tail = +''
         tail << "  |  where: #{loc}" unless loc.empty?
         tail << '  |  repeats: yes' if event.recurring?
+        tail << "  |  calendar: #{event.calendar}" if event.calendar
         <<~EV.chomp
           #{event.title.to_s.strip.empty? ? '(untitled)' : event.title.strip}
             when: #{DateHelpers.when_label(event)}#{tail}

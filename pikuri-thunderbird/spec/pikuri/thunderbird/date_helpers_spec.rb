@@ -13,7 +13,7 @@ describe Pikuri::Thunderbird::DateHelpers do
 
     def label(start, finish, tz)
       DateHelpers.when_label(ThunderbirdDesktop::Calendar::Hit.new(
-        id: 'e', title: 'T', start:, finish:, start_tz: tz, finish_tz: tz, all_day: false, recurring: false, location: nil
+        id: 'e', calendar: 'Home', title: 'T', start:, finish:, start_tz: tz, finish_tz: tz, all_day: false, recurring: false, location: nil
       ))
     end
 
