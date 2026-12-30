@@ -88,7 +88,19 @@ ensure
   trap('INT', prev_trap || 'DEFAULT')
 end
 
+tb_ext = Pikuri::Thunderbird::Extension.new(
+  profile_dir: profile_dir, allow_compose_mail: true, allow_create_calendar_event: true
+)
+
 begin
+  # The extension wires what it finds and lets the agent start without the
+  # rest; this program is about nothing else, so no profile ends it here.
+  unless Pikuri::Thunderbird::Profile.discover(profile_dir: profile_dir)
+    warn "No Thunderbird profile found. Looked in #{Pikuri::Thunderbird::Profile.survey}"
+    warn 'Start Thunderbird once and set up your mail account, or pass --profile-dir.'
+    exit 1
+  end
+
   agent = Pikuri::Agent.new(
     transport: Pikuri::Agent::ChatTransport.from_openai_server(
       server: server,
@@ -104,9 +116,7 @@ begin
     # One extension wires the whole surface: mail search+read (if Gloda is
     # present), calendar search+read, and both human-gated outbound hand-offs
     # (compose a message, create a calendar event).
-    c.add_extension Pikuri::Thunderbird::Extension.new(
-      profile_dir: profile_dir, allow_compose_mail: true, allow_create_calendar_event: true
-    )
+    c.add_extension tb_ext
   end
 rescue Pikuri::Thunderbird::Profile::DiscoveryError => e
   warn "Thunderbird profile problem: #{e.message}"
@@ -122,6 +132,11 @@ begin
   puts 'Pikuri Thunderbird assistant — searches your local mail + calendar and can draft a ' \
     'reply for you to send (opens the draft in Thunderbird; you need to press Send to actually send the e-mail). ' \
        'Ctrl+C / Ctrl+D to quit.'
+  unless tb_ext.mail_wired?
+    puts
+    puts "MAIL IS OFF: Thunderbird has no mail index, or its search is off. To turn it on, in Thunderbird:"
+    puts "#{Pikuri::Thunderbird::Profile::INDEXING_SETTING} (\"Enable Global Search and Indexer\" in an older one)."
+  end
 
   run_turn(agent, ARGV.join(' ')) unless ARGV.empty?
 

@@ -305,6 +305,19 @@ describe Pikuri::Thunderbird::Extension do
     end
   end
 
+  it "says so when it can't tell whether the index is kept current, and wires the mail tools" do
+    Dir.mktmpdir do |dir|
+      write_gloda(dir)
+      previous = Pikuri.log_io
+      Pikuri.log_io = StringIO.new
+      _, names = tool_names(dir, File.join(dir, 'cache'))
+      assert_includes names, 'thunderbird_mail_search'
+      assert_match(/INFO.*can't tell whether Thunderbird keeps .*Turn on search across all email accounts/, Pikuri.log_io.string)
+    ensure
+      Pikuri.log_io = previous
+    end
+  end
+
   it 'warns when the profile has no mail index, naming the profile it read' do
     Dir.mktmpdir do |dir|
       previous = Pikuri.log_io

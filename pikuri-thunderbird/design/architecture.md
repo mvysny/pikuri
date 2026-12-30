@@ -358,14 +358,18 @@ A complete, pre-decoded search index, kept current only while Thunderbird's
 *Turn on search across all email accounts* setting (*Enable Global Search and
 Indexer* before) is on. **Fedora's package has it off by default** (`all-redhat.js`;
 Mozilla's build has it on), and `prefs.js` names only what differs from the default:
-on Fedora it says `true` or nothing (162.0-1.fc45, scratch profiles, 2026-12-30). So a
-silent `prefs.js` leaves the setting unknown, and never switched on there, Thunderbird still
-creates the file, 1.2 MB with no message in it. In Mozilla's build, switching it off writes
+on Fedora it says `true` or nothing (162.0-1.fc45, scratch profiles, 2026-12-30). Never
+switched on there, Thunderbird still creates the file, 1.2 MB with no message in it; **switched
+on and off again, `prefs.js` is silent and the index full but frozen**, so neither tells. The
+default does: the profile's `compatibility.ini` names the program's folder
+(`LastPlatformDir=/usr/lib64/thunderbird`), whose `defaults/pref/*.js` holds what a distro
+changed. A sandboxed host can't read that folder, and there a silent `prefs.js` leaves the
+setting unknown. In Mozilla's build, switching it off writes
 `user_pref("mailnews.database.global.indexer.enabled", false);` to `prefs.js`
 and stops the indexer, and **the file stays, frozen**: Gloda deletes it only
 when it's corrupt or its schema changes (testbed, Thunderbird 160, 2026-11-21).
-So the mail tools are wired only when the file exists *and* that pref isn't
-false ({Pikuri::Thunderbird::Profile#gloda_indexing?}). Tables that matter:
+So the mail tools are wired only when the file exists *and* the setting isn't known to be
+off ({Pikuri::Thunderbird::Profile#gloda_setting}). Tables that matter:
 
 - **`messagesText`** — an FTS3 virtual table over `body`, `subject`,
   `attachmentNames`, `author`, `recipients` (already MIME-decoded,
@@ -740,13 +744,14 @@ identity its `From` names, its quote shown as one.
 
 The guarantee is an **allowlist, not a blocklist**: the backends open only
 `global-messages-db.sqlite` and `calendar-data/*.sqlite` (plus their snapshot
-copies), discovery reads `profiles.ini` and `prefs.js` (its `mail.server.*` and
+copies), discovery reads `profiles.ini`, `compatibility.ini` and `prefs.js` (its `mail.server.*` and
 `mailnews.database.global.indexer.enabled` lines only — passwords live in
 `logins.json`, not there), and the attachment reader and the reply read its
 account graph — the `mail.server.*`, `mail.account.*`, `mail.identity.*` and
 `mail.accountmanager.defaultaccount` lines ({Pikuri::Thunderbird::Accounts}) —
 and the mbox files under `ImapMail/` and `Mail/`. Nothing else in
-the profile directory is ever opened — so no enumeration of what-to-avoid is load-bearing,
+the profile directory is ever opened, and outside it only the program's own
+`defaults/pref/*.js` — so no enumeration of what-to-avoid is load-bearing,
 and a wrong name below changes nothing.
 
 For orientation, the profile dir (the same dir as the Gloda file) also holds

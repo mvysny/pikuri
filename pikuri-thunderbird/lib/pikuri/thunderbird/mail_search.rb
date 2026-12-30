@@ -64,7 +64,9 @@ module Pikuri
 
       # @return [Pikuri::Tool::Result] the hits (+"Found 8 messages"+ — the
       #   count only: a subject line is whatever the sender wrote), or
-      #   {Pikuri::Tool::Result.error}.
+      #   {Pikuri::Tool::Result.error}, an index without any mail included:
+      #   "no match" there would have the model tell the user that a mail it
+      #   never could see doesn't exist.
       def self.run_search(backend:, profile:, trash:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
         # Refuse a match-everything call: with no query and no filter this
         # would dump the whole mailbox newest-first. Every real request has at
@@ -87,7 +89,10 @@ module Pikuri
                               after: after_t, before: before_t, folder:)
         note = trash_note(trash.account_names)
         if hits.empty?
-          log_empty(backend.stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
+          stats = backend.stats
+          log_empty(stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
+          return Pikuri::Tool::Result.error(Gloda::EMPTY) if stats[:messages].zero?
+
           empty = query.to_s.strip.empty? ? 'No mail matched those filters.' \
                                           : "No matching mail found for #{query.inspect}."
           return Pikuri::Tool::Result.new(content: [empty, *note].join("\n\n"), summary: 'Found 0 messages')
@@ -108,8 +113,8 @@ module Pikuri
       # Tells a search that rightly found nothing from one that reads the wrong
       # or an unfinished index. It names which arguments the model gave, never
       # their values, and counts the folders without naming them: a log line
-      # carries nothing the user or the model wrote. An empty index gets its
-      # likely cause named, as {Profile#gloda_indexing?} can miss it.
+      # carries nothing the user or the model wrote. Finding nothing is often
+      # the right answer, so it's no warning unless the index is empty.
       #
       # @param stats [Hash{Symbol => Object}] {Gloda::Mail#stats}.
       # @param profile [Profile]
@@ -117,13 +122,15 @@ module Pikuri
       # @return [void]
       def self.log_empty(stats, profile, args)
         given = args.reject { |_, v| v.to_s.strip.empty? }.keys.join(', ')
-        hint = '. An empty index: Thunderbird is still to build it, or its Settings → General → "Turn on search ' \
-               'across all email accounts" is off, as it is by default on Fedora'
-        LOGGER.warn("a mail search (#{given}) found nothing in #{profile.dir}, whose index holds " \
-                    "#{Pikuri::Tool.pluralize(stats[:messages], 'message')}, #{stats[:downloaded]} of them with their " \
-                    "text, in #{Pikuri::Tool.pluralize(stats[:folders], 'folder')}, #{stats[:never_indexed]} of them " \
-                    "never indexed; newest message: #{stats[:newest]&.strftime('%Y-%m-%d') || 'none'}" \
-                    "#{hint if stats[:messages].zero?}")
+        empty = stats[:messages].zero?
+        hint = ". An empty index: Thunderbird is still to build it, or #{Profile::INDEXING_SETTING} is off, " \
+               'as it is by default on Fedora'
+        LOGGER.add(empty ? Logger::WARN : Logger::INFO,
+                   "a mail search (#{given}) found nothing in #{profile.dir}, whose index holds " \
+                   "#{Pikuri::Tool.pluralize(stats[:messages], 'message')}, #{stats[:downloaded]} of them with their " \
+                   "text, in #{Pikuri::Tool.pluralize(stats[:folders], 'folder')}, #{stats[:never_indexed]} of them " \
+                   "never indexed; newest message: #{stats[:newest]&.strftime('%Y-%m-%d') || 'none'}" \
+                   "#{hint if empty}")
       end
       private_class_method :log_empty
 

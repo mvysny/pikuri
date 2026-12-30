@@ -163,5 +163,19 @@ describe 'thunderbird_contact_search' do
         assert_match(/No contacts found/, ContactSearch.new(backend: contacts).run('query' => 'zzznobody').to_s)
       end
     end
+
+    it 'Errors, naming the setting, when the index holds no mail at all' do
+      Dir.mktmpdir do |dir|
+        path = make_gloda(dir)
+        SQLite3::Database.new(path) { |db| db.execute('UPDATE messages SET deleted = 1') }
+        gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
+        begin
+          out = ContactSearch.new(backend: Contacts.new(gloda: gloda)).run('query' => 'martin').to_s
+          assert_match(/\AError: Thunderbird's mail index is empty.*Turn on search across all email accounts/, out)
+        ensure
+          gloda.close
+        end
+      end
+    end
   end
 end

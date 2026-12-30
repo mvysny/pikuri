@@ -167,15 +167,59 @@ describe Pikuri::Thunderbird::Profile do
       end
     end
 
-    it 'reads gloda_indexing? from prefs.js, on unless switched off' do
-      Dir.mktmpdir do |dir|
-        profile = Profile.discover(profile_dir: dir)
-        assert profile.gloda_indexing?, 'no prefs.js: the default, on'
-        File.write(profile.prefs_path, %(user_pref("mail.server.server1.type", "imap");\n))
-        assert profile.gloda_indexing?, 'prefs.js silent: on'
-        File.write(profile.prefs_path, %(user_pref("mailnews.database.global.indexer.enabled", false);\n),
-                   mode: 'a')
-        refute profile.gloda_indexing?
+    describe '#gloda_setting' do
+      # A profile last run by a Thunderbird whose folder holds +defaults+, file
+      # name => text, as Fedora's all-redhat.js is.
+      def with_profile(defaults: {}, prefs: nil)
+        Dir.mktmpdir do |home|
+          pref_dir = File.join(home, 'program', 'defaults', 'pref')
+          FileUtils.mkdir_p([pref_dir, File.join(home, 'profile')])
+          defaults.each { |name, text| File.write(File.join(pref_dir, name), text) }
+          profile = Profile.discover(profile_dir: File.join(home, 'profile'))
+          File.write(profile.prefs_path, prefs) if prefs
+          File.write(File.join(profile.dir, 'compatibility.ini'),
+                     "[Compatibility]\nLastVersion=162.0\nLastPlatformDir=#{home}/program\nLastAppDir=#{home}/program\n")
+          yield profile, home
+        end
+      end
+
+      def pref(value, name = 'pref') = %(#{name}("mailnews.database.global.indexer.enabled", #{value});\n)
+
+      it 'takes what prefs.js says over the default' do
+        with_profile(defaults: { 'all-redhat.js' => pref(false) }, prefs: pref(true, 'user_pref')) do |profile|
+          assert_equal :on, profile.gloda_setting
+        end
+        with_profile(prefs: pref(false, 'user_pref')) do |profile|
+          assert_equal :off, profile.gloda_setting
+          refute profile.gloda_indexing?
+        end
+      end
+
+      it "takes the program's default when prefs.js is silent or missing: off in Fedora's" do
+        silent = %(user_pref("mail.server.server1.type", "imap");\n)
+        [silent, nil].each do |prefs|
+          with_profile(defaults: { 'all-redhat.js' => "/* off */\n#{pref(false)}", 'channel-prefs.js' => '' },
+                       prefs:) do |profile|
+            assert_equal :off, profile.gloda_setting
+            refute profile.gloda_indexing?
+          end
+        end
+      end
+
+      it "is on when the program doesn't name it, as in Mozilla's build" do
+        with_profile(defaults: { 'channel-prefs.js' => "// #{pref(false)}" }) do |profile|
+          assert_equal :on, profile.gloda_setting
+        end
+      end
+
+      it "is unknown, and so not off, when the program's folder is out of reach" do
+        with_profile do |profile, home|
+          FileUtils.rm_r(File.join(home, 'program'))
+          assert_equal :unknown, profile.gloda_setting
+          assert profile.gloda_indexing?
+          FileUtils.rm(File.join(profile.dir, 'compatibility.ini'))
+          assert_equal :unknown, profile.gloda_setting
+        end
       end
     end
   end

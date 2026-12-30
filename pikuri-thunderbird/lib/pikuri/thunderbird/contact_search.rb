@@ -55,11 +55,14 @@ module Pikuri
 
       # @return [Pikuri::Tool::Result] the ranked candidates (+"Found 3
       #   contacts"+), the no-match line (+"Found 0 contacts"+), or
-      #   {Pikuri::Tool::Result.error} while Thunderbird is too busy to read.
+      #   {Pikuri::Tool::Result.error} while Thunderbird is too busy to read, or
+      #   when its index holds no mail at all.
       def self.run_search(backend:, query:, limit:)
         limit = limit.to_i.clamp(1, MAX_LIMIT)
         candidates = backend.resolve(query:, limit:)
         if candidates.empty?
+          return Pikuri::Tool::Result.error(Gloda::EMPTY) if backend.empty?
+
           return Pikuri::Tool::Result.new(content: "No contacts found matching #{query.inspect}.",
                                           summary: 'Found 0 contacts')
         end

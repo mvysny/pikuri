@@ -95,6 +95,10 @@ module Pikuri
           tally(rows, terms).first(limit)
         end
 
+        # @return [Boolean] whether there is no mail to draw contacts from, so
+        #   an empty {#resolve} says nothing about the person. See {Gloda#empty?}.
+        def empty? = @gloda.empty?
+
         # Which of +domains+ the user has *sent* mail to: a recipient of a
         # message in a Sent folder. Powers {ComposeGuard}'s recipient-novelty
         # warn.

@@ -65,6 +65,12 @@ module Pikuri
     class Gloda
       LOGGER = Pikuri.logger_for('Thunderbird::Gloda')
 
+      # @return [String] the error for a search of an index that holds no mail,
+      #   where "nothing found" would read as "doesn't exist".
+      EMPTY = "Thunderbird's mail index is empty, so there was nothing to search; this doesn't mean that the mail or " \
+              "contact doesn't exist. Tell the user to check that #{Profile::INDEXING_SETTING} is on in Thunderbird " \
+              '(on Fedora it starts off), then to leave Thunderbird open while it indexes.'
+
       # A literal +undefined+ right after an address, closing +>+ or bare.
       UNDEFINED_AFTER_ADDRESS = /(>|@[^\s<>,;"']+) undefined\b/
 
@@ -114,6 +120,18 @@ module Pikuri
         @lock.synchronize do
           ensure_fresh
           yield @db
+        end
+      end
+
+      # @return [Boolean] whether the index holds no message a search could
+      #   return: Thunderbird is still to build it, or its search is off
+      #   ({Profile#gloda_setting}).
+      # @raise [DatabaseSnapshot::TornError] as {#with_fresh_db}.
+      def empty?
+        with_fresh_db do |db|
+          db.get_first_value(<<~SQL).nil?
+            SELECT 1 FROM messages m JOIN messagesText_content c ON c.docid = m.id WHERE m.deleted = 0 LIMIT 1
+          SQL
         end
       end
 

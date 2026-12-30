@@ -66,6 +66,10 @@ module Pikuri
       # @return [String] the root of a distro's package (deb, rpm).
       APT_ROOT = File.expand_path('~/.thunderbird')
 
+      # @return [String] where a user finds the setting {#gloda_setting} reads,
+      #   as Thunderbird 162 words it.
+      INDEXING_SETTING = 'Settings → General → "Turn on search across all email accounts"'
+
       # Raised when discovery is ambiguous or an override is unusable — the
       # message names the offending paths and the fix. Not recoverable by
       # the LLM; it's a wiring/config problem for the human.
@@ -172,21 +176,31 @@ module Pikuri
         gloda? ? format('mail index of %.1f MB', File.size(gloda_path) / 1e6) : 'no mail index'
       end
 
-      # @return [Boolean] whether Thunderbird keeps the Gloda index current:
-      #   +false+ when +prefs.js+ says that its *Turn on search across all
-      #   email accounts* setting is off, which stops the indexer and leaves
-      #   the file in place, frozen; +true+ when +prefs.js+ is missing or
-      #   doesn't say. That +true+ is a guess: +prefs.js+ names only what
-      #   differs from the default, on in Mozilla's build but off in Fedora's,
-      #   whose file a sandboxed host can't read. There the setting's off
-      #   shows only as an index without messages ({Gloda::Mail#stats}).
-      def gloda_indexing?
-        return true unless File.file?(prefs_path)
-
-        File.foreach(prefs_path, encoding: 'UTF-8').none? do |line|
-          line.match?(/\Auser_pref\("mailnews\.database\.global\.indexer\.enabled",\s*false\);/)
+      # Whether Thunderbird keeps the Gloda index current, which its
+      # {INDEXING_SETTING} decides. Switched off, the indexer stops and the file
+      # stays, frozen.
+      #
+      # +prefs.js+ names the setting only when it differs from the default, and
+      # the default is the build's: on in Mozilla's, off in Fedora's. So a silent
+      # +prefs.js+ means "as this Thunderbird came", and the answer is in the
+      # program's own folder, which +compatibility.ini+ names:
+      #
+      #   LastPlatformDir=/usr/lib64/thunderbird
+      #   # /usr/lib64/thunderbird/defaults/pref/all-redhat.js:
+      #   pref("mailnews.database.global.indexer.enabled", false);
+      #
+      # @return [Symbol] +:on+, +:off+, or +:unknown+ when +prefs.js+ is silent
+      #   and that folder is out of reach, as it is for a sandboxed host.
+      def gloda_setting
+        case indexer_pref([prefs_path]) || default_indexer_pref
+        when 'true' then :on
+        when 'false' then :off
+        else :unknown
         end
       end
+
+      # @return [Boolean] +false+ only when {#gloda_setting} is known to be off.
+      def gloda_indexing? = gloda_setting != :off
 
       # @return [String] Thunderbird's preferences, which map each mail
       #   account to its store directory (see {MessageStore}).
@@ -366,6 +380,31 @@ module Pikuri
         sections
       end
       private_class_method :parse_ini
+
+      private
+
+      # @return [String, nil] +"true"+ or +"false"+, the setting's default in the
+      #   Thunderbird that last ran this profile; +nil+ when its folder can't be
+      #   read. A build that doesn't name it there has Mozilla's own, on.
+      def default_indexer_pref
+        ini_path = File.join(@dir, 'compatibility.ini')
+        return unless File.file?(ini_path)
+
+        program_dir = File.read(ini_path, encoding: 'UTF-8')[/^LastPlatformDir=(.+)$/, 1] or return
+        defaults = File.join(program_dir, 'defaults', 'pref')
+        return unless File.directory?(defaults) && File.readable?(defaults)
+
+        indexer_pref(Dir.glob('*.js', base: defaults).sort.map { |name| File.join(defaults, name) }) || 'true'
+      end
+
+      # @param paths [Array<String>] preference files; one that isn't there is skipped.
+      # @return [String, nil] +"true"+ or +"false"+, the last value they give the
+      #   indexer's setting; +nil+ when none does.
+      def indexer_pref(paths)
+        paths.select { |path| File.file?(path) }.flat_map do |path|
+          File.binread(path).scan(/^\s*(?:user_)?pref\("mailnews\.database\.global\.indexer\.enabled",\s*(true|false)/)
+        end.flatten.last
+      end
     end
   end
 end

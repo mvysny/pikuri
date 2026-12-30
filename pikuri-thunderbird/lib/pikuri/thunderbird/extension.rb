@@ -292,9 +292,13 @@ module Pikuri
           return nil
         end
         unless profile.gloda_indexing?
-          LOGGER.warn("Thunderbird's Global Search is off, so #{profile.gloda_path} is frozen; " \
-                      'mail and contact tools disabled.')
+          LOGGER.warn("Thunderbird's search is off, so #{profile.gloda_path} gets no new mail; mail and contact " \
+                      "tools disabled. To turn it on: #{Profile::INDEXING_SETTING}")
           return nil
+        end
+        if profile.gloda_setting == :unknown
+          LOGGER.info("can't tell whether Thunderbird keeps #{profile.gloda_path} current: its prefs.js doesn't say, " \
+                      "and its program folder can't be read. If new mail is missing, check #{Profile::INDEXING_SETTING}")
         end
 
         contacts = Gloda::Contacts.new(gloda: gloda)

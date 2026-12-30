@@ -224,7 +224,7 @@ describe 'pikuri-thunderbird tools' do
         assert_empty logged { tool.run('query' => 'invoice') }
 
         log = logged { tool.run('query' => 'zzzznope', 'folder' => 'Secret', 'from' => '') }
-        assert_match(/WARN.*a mail search \(query, folder\) found nothing in #{Regexp.escape(dir)}, whose index holds /, log)
+        assert_match(/INFO.*a mail search \(query, folder\) found nothing in #{Regexp.escape(dir)}, whose index holds /, log)
         assert_includes log, '1 message, 1 of them with their text, in 1 folder, 0 of them never indexed; ' \
                              "newest message: #{Time.utc(2026, 3, 1).getlocal.strftime('%Y-%m-%d')}"
         refute_match(/zzzznope|Secret|INBOX|An empty index/, log)
@@ -232,16 +232,18 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
-    it 'names the setting in the log when the index holds no mail at all' do
+    it 'Errors, and warns in the log, naming the setting when the index holds no mail at all' do
       Dir.mktmpdir do |dir|
         g = gloda(dir)
         db = SQLite3::Database.new(File.join(dir, 'global-messages-db.sqlite'))
         db.execute_batch('DELETE FROM messages; DELETE FROM messagesText_content; DELETE FROM folderLocations;')
         db.close
+        out = nil
         log = logged do
-          Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)).run('from' => 'alice')
+          out = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)).run('from' => 'alice').to_s
         end
-        assert_match(/0 messages, .* in 0 folders, .*newest message: none\. An empty index: .*by default on Fedora/, log)
+        assert_match(/\AError: Thunderbird's mail index is empty.*Turn on search across all email accounts/, out)
+        assert_match(/WARN.*0 messages, .* in 0 folders, .*newest message: none\. An empty index: .*by default on Fedora/, log)
         g.close
       end
     end
