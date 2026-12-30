@@ -60,6 +60,8 @@ module Pikuri
     # start, so a +Mail/+ directory proves nothing. Nor does a missing Gloda
     # index — a real profile has none until its first indexing finishes.
     class Profile
+      LOGGER = Pikuri.logger_for('Thunderbird::Profile')
+
       # @return [String] the snap's root.
       SNAP_ROOT = File.expand_path('~/snap/thunderbird/common/.thunderbird')
 
@@ -69,6 +71,10 @@ module Pikuri
       # @return [String] where a user finds the setting {#gloda_setting} reads,
       #   as Thunderbird 162 words it.
       INDEXING_SETTING = 'Settings → General → "Turn on search across all email accounts"'
+
+      # @return [Array<String>] where an admin changes Thunderbird's defaults, in
+      #   the order Fedora's build loads them, after the program's own.
+      SYSTEM_PREF_DIRS = %w[/etc/thunderbird/pref /etc/thunderbird/defaults/pref].freeze
 
       # Raised when discovery is ambiguous or an override is unusable — the
       # message names the offending paths and the fix. Not recoverable by
@@ -189,10 +195,13 @@ module Pikuri
       #   # /usr/lib64/thunderbird/defaults/pref/all-redhat.js:
       #   pref("mailnews.database.global.indexer.enabled", false);
       #
+      # An admin's {SYSTEM_PREF_DIRS} override that folder.
+      #
+      # @param system_pref_dirs [Array<String>] the spec points it at temp dirs.
       # @return [Symbol] +:on+, +:off+, or +:unknown+ when +prefs.js+ is silent
-      #   and that folder is out of reach, as it is for a sandboxed host.
-      def gloda_setting
-        case indexer_pref([prefs_path]) || default_indexer_pref
+      #   and the default can't be read, as in a sandboxed host.
+      def gloda_setting(system_pref_dirs: SYSTEM_PREF_DIRS)
+        case indexer_pref([prefs_path]) || default_indexer_pref(system_pref_dirs)
         when 'true' then :on
         when 'false' then :off
         else :unknown
@@ -383,19 +392,33 @@ module Pikuri
 
       private
 
+      # @param system_pref_dirs [Array<String>]
       # @return [String, nil] +"true"+ or +"false"+, the setting's default in the
-      #   Thunderbird that last ran this profile; +nil+ when its folder can't be
+      #   Thunderbird that last ran this profile; +nil+ when its files can't be
       #   read. A build that doesn't name it there has Mozilla's own, on.
-      def default_indexer_pref
+      def default_indexer_pref(system_pref_dirs)
         ini_path = File.join(@dir, 'compatibility.ini')
         return unless File.file?(ini_path)
 
-        program_dir = File.read(ini_path, encoding: 'UTF-8')[/^LastPlatformDir=(.+)$/, 1] or return
+        # Bytes, as a path needn't be valid UTF-8.
+        program_dir = File.binread(ini_path)[/^LastPlatformDir=(.+)$/, 1] or return
         defaults = File.join(program_dir, 'defaults', 'pref')
-        return unless File.directory?(defaults) && File.readable?(defaults)
+        return unless File.directory?(defaults)
 
-        # Thunderbird loads these in reverse alphabetical order, so the first name wins.
-        indexer_pref(Dir.glob('*.js', base: defaults).sort.reverse.map { |name| File.join(defaults, name) }) || 'true'
+        indexer_pref([defaults, *system_pref_dirs].flat_map { |dir| pref_files(dir) }) || 'true'
+      rescue SystemCallError => e
+        LOGGER.warn("can't read Thunderbird's default preferences: #{e.message}")
+        nil
+      end
+
+      # @param dir [String]
+      # @return [Array<String>] its preference files in the order Thunderbird
+      #   loads them, reverse alphabetical; empty when there is no such folder.
+      # @raise [SystemCallError] when the folder can't be read.
+      def pref_files(dir)
+        return [] unless File.directory?(dir)
+
+        Dir.children(dir).select { |name| name.end_with?('.js') }.sort.reverse.map { |name| File.join(dir, name.b) }
       end
 
       # @param paths [Array<String>] preference files; one that isn't there is skipped.

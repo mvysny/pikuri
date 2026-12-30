@@ -221,6 +221,41 @@ describe Pikuri::Thunderbird::Profile do
         end
       end
 
+      it "lets the system's folders override the program's, the later one winning" do
+        with_profile(defaults: { 'all-redhat.js' => pref(false) }) do |profile, home|
+          dirs = %w[pref defaults/pref].map { |name| File.join(home, 'etc', name) }
+          assert_equal :off, profile.gloda_setting(system_pref_dirs: dirs), 'no such folders'
+          FileUtils.mkdir_p(dirs)
+          File.write(File.join(dirs[0], 'local.js'), pref(true))
+          assert_equal :on, profile.gloda_setting(system_pref_dirs: dirs)
+          File.write(File.join(dirs[1], 'local.js'), pref(false))
+          assert_equal :off, profile.gloda_setting(system_pref_dirs: dirs)
+        end
+      end
+
+      it "is unknown, with a warning, when a default file can't be read" do
+        skip 'root reads any file' if Process.uid.zero?
+
+        with_profile(defaults: { 'local.js' => pref(false) }) do |profile, home|
+          File.chmod(0, File.join(home, 'program', 'defaults', 'pref', 'local.js'))
+          previous = Pikuri.log_io
+          Pikuri.log_io = StringIO.new
+          assert_equal :unknown, profile.gloda_setting
+          assert_match(/WARN.*can't read Thunderbird's default preferences: Permission denied/, Pikuri.log_io.string)
+        ensure
+          Pikuri.log_io = previous
+        end
+      end
+
+      it "follows a program folder whose name isn't valid UTF-8" do
+        with_profile(defaults: { 'all-redhat.js' => pref(false) }) do |profile, home|
+          program = "#{home}/caf".b + "\xE9".b
+          File.rename(File.join(home, 'program'), program)
+          File.binwrite(File.join(profile.dir, 'compatibility.ini'), "LastPlatformDir=".b + program + "\n")
+          assert_equal :off, profile.gloda_setting
+        end
+      end
+
       it "is unknown, and so not off, when the program's folder is out of reach" do
         with_profile do |profile, home|
           FileUtils.rm_r(File.join(home, 'program'))

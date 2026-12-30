@@ -291,14 +291,15 @@ module Pikuri
           LOGGER.warn("Gloda index absent (#{profile.gloda_path}); mail and contact tools disabled.")
           return nil
         end
-        unless profile.gloda_indexing?
+        setting = profile.gloda_setting
+        if setting == :off
           LOGGER.warn("Thunderbird's search is off, so #{profile.gloda_path} gets no new mail; mail and contact " \
                       "tools disabled. To turn it on: #{Profile::INDEXING_SETTING}")
           return nil
         end
-        if profile.gloda_setting == :unknown
+        if setting == :unknown
           LOGGER.info("can't tell whether Thunderbird keeps #{profile.gloda_path} current: its prefs.js doesn't say, " \
-                      "and its program folder can't be read. If new mail is missing, check #{Profile::INDEXING_SETTING}")
+                      "and its default preferences can't be read. If new mail is missing, check #{Profile::INDEXING_SETTING}")
         end
 
         contacts = Gloda::Contacts.new(gloda: gloda)

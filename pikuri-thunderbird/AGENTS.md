@@ -6,7 +6,7 @@ human to send. Owns the no-egress posture — nothing here speaks IMAP, SMTP or 
 
 ## Invariants
 
-- **No egress, no send.** Reads only the local profile, through an allowlist of stores, and the default preferences in Thunderbird's own program folder (never IMAP/SMTP/CalDAV), writes nothing to Thunderbird. The inbound tools are the default; the outbound tools are opt-in *human-gated hand-offs to Thunderbird's own UI*, or to the app of the user's own a host's {Pikuri::Thunderbird::Handoff} offers them in, never a send or import by pikuri. **No send tool ever ships.** See {Pikuri::Thunderbird::Extension}, `design/architecture.md`.
+- **No egress, no send.** Reads only the local profile, through an allowlist of stores, and Thunderbird's default preferences in its program folder and `/etc/thunderbird` (never IMAP/SMTP/CalDAV), writes nothing to Thunderbird. The inbound tools are the default; the outbound tools are opt-in *human-gated hand-offs to Thunderbird's own UI*, or to the app of the user's own a host's {Pikuri::Thunderbird::Handoff} offers them in, never a send or import by pikuri. **No send tool ever ships.** See {Pikuri::Thunderbird::Extension}, `design/architecture.md`.
 - **No attachment ever ships** — mail or `.ics`. A hand-off carries only fields that *render literally*, because the gate's value is that the human sees the exact bytes that leave; the one exception is a reply's threading headers, copied from the mail answered (`design/architecture.md`). Reading an attachment's text (`thunderbird_mail_attachment_read`) is inbound and doesn't touch this.
 
 ## Testing against a real Thunderbird

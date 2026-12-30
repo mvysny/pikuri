@@ -363,8 +363,11 @@ switched on there, Thunderbird still creates the file, 1.2 MB with no message in
 on and off again, `prefs.js` is silent and the index full but frozen**, so neither tells. The
 default does: the profile's `compatibility.ini` names the program's folder
 (`LastPlatformDir=/usr/lib64/thunderbird`), whose `defaults/pref/*.js` holds what a distro
-changed. A sandboxed host can't read that folder, and there a silent `prefs.js` leaves the
-setting unknown. In Mozilla's build, switching it off writes
+changed. Fedora's build then loads `/etc/thunderbird/pref/*.js` and, last,
+`/etc/thunderbird/defaults/pref/*.js` (marker files read back over Marionette, 162.0-1.fc45,
+2026-12-30), each folder in reverse alphabetical order (`pref_LoadPrefsInDir` in Mozilla's
+`Preferences.cpp`). A sandboxed host can't read the program's
+folder, and there a silent `prefs.js` leaves the setting unknown. In Mozilla's build, switching it off writes
 `user_pref("mailnews.database.global.indexer.enabled", false);` to `prefs.js`
 and stops the indexer, and **the file stays, frozen**: Gloda deletes it only
 when it's corrupt or its schema changes (testbed, Thunderbird 160, 2026-11-21).
@@ -750,8 +753,8 @@ copies), discovery reads `profiles.ini`, `compatibility.ini` and `prefs.js` (its
 account graph — the `mail.server.*`, `mail.account.*`, `mail.identity.*` and
 `mail.accountmanager.defaultaccount` lines ({Pikuri::Thunderbird::Accounts}) —
 and the mbox files under `ImapMail/` and `Mail/`. Nothing else in
-the profile directory is ever opened, and outside it only the program's own
-`defaults/pref/*.js` — so no enumeration of what-to-avoid is load-bearing,
+the profile directory is ever opened, and outside it only the default preferences: the program's
+own `defaults/pref/*.js` and an admin's under `/etc/thunderbird/` — so no enumeration of what-to-avoid is load-bearing,
 and a wrong name below changes nothing.
 
 For orientation, the profile dir (the same dir as the Gloda file) also holds
