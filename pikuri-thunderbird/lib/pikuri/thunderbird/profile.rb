@@ -394,7 +394,8 @@ module Pikuri
         defaults = File.join(program_dir, 'defaults', 'pref')
         return unless File.directory?(defaults) && File.readable?(defaults)
 
-        indexer_pref(Dir.glob('*.js', base: defaults).sort.map { |name| File.join(defaults, name) }) || 'true'
+        # Thunderbird loads these in reverse alphabetical order, so the first name wins.
+        indexer_pref(Dir.glob('*.js', base: defaults).sort.reverse.map { |name| File.join(defaults, name) }) || 'true'
       end
 
       # @param paths [Array<String>] preference files; one that isn't there is skipped.

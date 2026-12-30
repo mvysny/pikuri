@@ -206,6 +206,15 @@ describe Pikuri::Thunderbird::Profile do
         end
       end
 
+      it 'takes the alphabetically first of two files that disagree, as Thunderbird loads it last' do
+        with_profile(defaults: { 'all-redhat.js' => pref(false), 'vendor.js' => pref(true) }) do |profile|
+          assert_equal :off, profile.gloda_setting
+        end
+        with_profile(defaults: { 'all-redhat.js' => pref(true), 'vendor.js' => pref(false) }) do |profile|
+          assert_equal :on, profile.gloda_setting
+        end
+      end
+
       it "is on when the program doesn't name it, as in Mozilla's build" do
         with_profile(defaults: { 'channel-prefs.js' => "// #{pref(false)}" }) do |profile|
           assert_equal :on, profile.gloda_setting
