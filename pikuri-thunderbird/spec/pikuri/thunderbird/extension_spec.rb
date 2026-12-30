@@ -332,7 +332,7 @@ describe Pikuri::Thunderbird::Extension do
   end
 
   it 'contributes no snippet when Thunderbird is not installed' do
-    skip 'a real Thunderbird root exists on this host' if Pikuri::Thunderbird::Profile.discover
+    skip 'a real Thunderbird root exists on this host' if ThunderbirdDesktop::Profile.discover
     Dir.mktmpdir do |cache|
       ext = Extension.new(cache_dir: cache)
       ext.configure(FakeConfigurator.new)
@@ -341,7 +341,7 @@ describe Pikuri::Thunderbird::Extension do
   end
 
   it 'registers nothing when Thunderbird is not installed' do
-    skip 'a real Thunderbird root exists on this host' if Pikuri::Thunderbird::Profile.discover
+    skip 'a real Thunderbird root exists on this host' if ThunderbirdDesktop::Profile.discover
     Dir.mktmpdir do |cache|
       c = FakeConfigurator.new
       Extension.new(cache_dir: cache).configure(c) # no profile_dir → auto-discover → nil

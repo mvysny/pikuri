@@ -196,7 +196,7 @@ end
 if with_mail && !tb_ext.mail_wired?
   agent.close
   warn 'Could not wire mail: no Thunderbird profile found, or it has no mail index, or its search is off.'
-  warn "To turn it on, in Thunderbird: #{Pikuri::Thunderbird::Profile::INDEXING_SETTING}"
+  warn "To turn it on, in Thunderbird: #{ThunderbirdDesktop::Profile::INDEXING_SETTING}"
   warn '("Enable Global Search and Indexer" in an older one). Let it index, and try again, or drop'
   warn '--with-mail for the notes-only agent.'
   exit 2

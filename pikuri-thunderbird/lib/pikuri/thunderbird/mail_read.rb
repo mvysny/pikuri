@@ -14,29 +14,22 @@ module Pikuri
     #
     # The number is what +thunderbird_mail_attachment_read+ takes. Inbound-only.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Gloda}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
     # backend it queries locks; see that class's +== Sharing+.
     class MailRead < Pikuri::Tool
       # @return [Integer] hard cap on the body bytes returned. Gloda keeps at
-      #   most {GLODA_PART_CAP} of each body part, but the parts of a message
+      #   most {ThunderbirdDesktop::Gloda::PART_CAP} of each body part, but the parts of a message
       #   carrying forwards add up.
       MAX_BODY = 40 * 1024
 
-      # @return [Integer] how much of one body part Gloda keeps: it indexes
-      #   with +saneBodySize+, Thunderbird's +MAX_SANE_BODY_PART_SIZE+
-      #   (+MimeMessageEmitter.sys.mjs+). A plain-text body this long was cut
-      #   there; an HTML one is cut *before* its markup is stripped, so its
-      #   shorter text slips under this test unflagged.
-      GLODA_PART_CAP = 20 * 1024
-
-      # @return [String] ends a body that reached {GLODA_PART_CAP}.
+      # @return [String] ends a body that reached {ThunderbirdDesktop::Gloda::PART_CAP}.
       CUT_NOTE = "[The message may continue past this point: Thunderbird's search index keeps only about " \
                  'the first 20 KB of its text. Ask the user to open it in Thunderbird for the rest.]'
 
       # @return [String] stands in for the body and the attachment list of a
       #   message Thunderbird keeps only the headers of (an IMAP account or
       #   folder not kept offline, or a message past its size or age limit);
-      #   see {Gloda::Mail#read}'s +downloaded+. It names the settings as
+      #   see {ThunderbirdDesktop::Gloda::Mail#read}'s +downloaded+. It names the settings as
       #   Thunderbird 159 labels them (+am-offline.dtd+), so the model can tell
       #   the user what to change.
       NOT_DOWNLOADED_NOTE = "[Thunderbird has downloaded only this message's headers, so its text and " \
@@ -59,7 +52,7 @@ module Pikuri
         - Attachment contents are not included; read one by its number with the `thunderbird_mail_attachment_read` tool.
       DESC
 
-      # @param backend [Gloda::Mail] the mail backend.
+      # @param backend [ThunderbirdDesktop::Gloda::Mail] the mail backend.
       # @return [MailRead]
       def initialize(backend:)
         @backend = backend
@@ -106,7 +99,7 @@ module Pikuri
         MSG
         Pikuri::Tool::Result.new(content: message,
                                  summary: "Read #{Pikuri::Tool.format_bytes(message.bytesize)}")
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -118,7 +111,7 @@ module Pikuri
       #   # =>   1. invoice.pdf (application/pdf, 1.4 MB)
       #   #      2. Fwd.eml (forwarded email)
       #
-      # @param attachments [Array<Gloda::Attachment>]
+      # @param attachments [Array<ThunderbirdDesktop::Gloda::Attachment>]
       # @return [String] one indented line per attachment, numbered from 1.
       def self.attachment_listing(attachments)
         attachments.each_with_index.map do |a, i|
@@ -141,7 +134,7 @@ module Pikuri
       #   and ending in {CUT_NOTE} if Gloda may have cut it.
       def self.body(text)
         text = text.to_s
-        note = text.bytesize >= GLODA_PART_CAP ? "\n\n#{CUT_NOTE}" : ''
+        note = text.bytesize >= ThunderbirdDesktop::Gloda::PART_CAP ? "\n\n#{CUT_NOTE}" : ''
         return "#{text}#{note}" if text.bytesize <= MAX_BODY
 
         "#{text.byteslice(0, MAX_BODY).scrub('')}\n\n… [truncated; message longer than #{MAX_BODY / 1024} KB] …#{note}"

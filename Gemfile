@@ -14,6 +14,10 @@ gemspec path: 'pikuri-fileindex'
 gemspec path: 'pikuri-web'
 gemspec path: 'pikuri-workspace'
 gemspec path: 'pikuri-thunderbird'
+
+# What pikuri-thunderbird stands on; from its master until its first release. To
+# work on both: bundle config set --local local.thunderbird_desktop ../thunderbird_desktop
+gem 'thunderbird_desktop', git: 'https://github.com/mvysny/thunderbird_desktop.git', branch: 'master'
 gemspec path: 'pikuri-subagents'
 
 group :test do

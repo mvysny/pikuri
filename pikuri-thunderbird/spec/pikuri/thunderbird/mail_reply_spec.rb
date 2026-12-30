@@ -90,7 +90,7 @@ describe Pikuri::Thunderbird::MailReply do
         FileUtils.mkdir_p(File.join(dir, 'ImapMail', sub))
         File.binwrite(File.join(dir, 'ImapMail', sub, 'INBOX'), bytes)
       end
-      profile = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
+      profile = ThunderbirdDesktop::Profile.new(dir: dir, variant: :override)
       known = recs
       mail = Object.new
       mail.define_singleton_method(:read) { |message_id:| known[message_id] }
@@ -98,7 +98,7 @@ describe Pikuri::Thunderbird::MailReply do
       launched = @launched
       launcher = Object.new
       launcher.define_singleton_method(:launch) { |path| launched << path }
-      yield described_class.new(mail:, store: Pikuri::Thunderbird::MessageStore.new(profile:), profile:,
+      yield described_class.new(mail:, store: ThunderbirdDesktop::MessageStore.new(profile:), profile:,
                                 handoff: handoff || Pikuri::Thunderbird::Handoff.new(profile:, launcher:)),
             File.join(dir, 'pikuri-outbox')
     end
@@ -143,7 +143,7 @@ describe Pikuri::Thunderbird::MailReply do
       assert_empty @launched
       d = drafts.first
       assert d.reply?
-      assert_equal Pikuri::Thunderbird::Accounts::Identity.new(email: 'me@example.com', name: 'Me Myself'), d.from
+      assert_equal ThunderbirdDesktop::Accounts::Identity.new(email: 'me@example.com', name: 'Me Myself'), d.from
       assert_equal [['mira@lumo.example'], [], 'Re: Plans'], [d.to, d.cc, d.subject]
       assert_equal %w[plan-1@lumo.example plan-2@example.com plan-3@lumo.example], d.thread
       assert_match(/\AThursday works\.\n\nOn 2026-11-22 14:10, Mira Koskinen wrote:\n> Thursday\?/, d.body)

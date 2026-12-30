@@ -114,7 +114,7 @@ module Pikuri
         else
           Pikuri::Tool::Result.new(content: OFFER_CHECKLIST, summary: 'Offered to the user', extra:)
         end
-      rescue Launcher::Error => e
+      rescue ThunderbirdDesktop::Launcher::Error => e
         Pikuri::Tool::Result.error("#{e.message}")
       end
     end

@@ -3,12 +3,12 @@
 module Pikuri
   module Thunderbird
     # The +thunderbird_mail_search+ tool — ranked, deduped search over the
-    # local Thunderbird mailbox via {Gloda}. Inbound-only (no egress). Its
+    # local Thunderbird mailbox via {ThunderbirdDesktop::Gloda}. Inbound-only (no egress). Its
     # capability pair is +thunderbird_mail_read+, which fetches a hit's full
     # body by the +id:+ handle this tool returns (parent-document retrieval,
     # like corpus search→read).
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Gloda}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
     # backend it queries locks; see that class's +== Sharing+.
     class MailSearch < Pikuri::Tool
       LOGGER = Pikuri.logger_for('Thunderbird::MailSearch')
@@ -19,6 +19,13 @@ module Pikuri
       #   which is what {header} steers the model toward.
       DEFAULT_LIMIT = 15
       MAX_LIMIT = 50
+
+      # @return [String] the error for a search of an index that holds no mail,
+      #   where "nothing found" would read as "doesn't exist".
+      EMPTY_INDEX = "Thunderbird's mail index is empty, so there was nothing to search; this doesn't mean that the " \
+                    "mail or contact doesn't exist. Tell the user to check that " \
+                    "#{ThunderbirdDesktop::Profile::INDEXING_SETTING} is on in Thunderbird (on Fedora it starts off), " \
+                    'then to leave Thunderbird open while it indexes.'
 
       # @return [String] the folder property that has Thunderbird index it, as
       #   its Properties window labels it.
@@ -37,14 +44,14 @@ module Pikuri
         - Spam and Junk are not searched. When a Trash folder was not searched either, the result ends by saying so.
       DESC
 
-      # @param backend [Gloda::Mail] the mail backend.
-      # @param profile [Profile] whose accounts own the folders, a Trash the
+      # @param backend [ThunderbirdDesktop::Gloda::Mail] the mail backend.
+      # @param profile [ThunderbirdDesktop::Profile] whose accounts own the folders, a Trash the
       #   search left out among them.
       # @return [MailSearch]
       def initialize(backend:, profile:)
         @backend = backend
         @profile = profile
-        @trash = UnsearchedTrash.new(backend:, profile:)
+        @trash = ThunderbirdDesktop::UnsearchedTrash.new(backend:, profile:)
         super(
           name: 'thunderbird_mail_search',
           description: DESCRIPTION,
@@ -93,12 +100,12 @@ module Pikuri
           return Pikuri::Tool::Result.error("bad date filter (#{e.message}).")
         end
         unless folder.to_s.strip.empty?
-          folders = MailFolder.all(backend:, profile:)
+          folders = ThunderbirdDesktop::MailFolder.all(backend:, profile:)
           wanted = folders.select { _1.named?(folder) }
           if wanted.none?(&:searched)
             stats = backend.stats
             log_empty(stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
-            return Pikuri::Tool::Result.error(stats[:messages].zero? ? Gloda::EMPTY : folder_error(folder, wanted, folders))
+            return Pikuri::Tool::Result.error(stats[:messages].zero? ? EMPTY_INDEX : folder_error(folder, wanted, folders))
           end
         end
         # Fetch one past the cap so a full page is distinguishable from an
@@ -115,7 +122,7 @@ module Pikuri
         if hits.empty?
           stats = backend.stats
           log_empty(stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
-          return Pikuri::Tool::Result.error(Gloda::EMPTY) if stats[:messages].zero?
+          return Pikuri::Tool::Result.error(EMPTY_INDEX) if stats[:messages].zero?
 
           empty = query.to_s.strip.empty? ? 'No mail matched those filters.' \
                                           : "No matching mail found for #{query.inspect}."
@@ -128,7 +135,7 @@ module Pikuri
           content: [header(hits, has_more:, listing: query.to_s.strip.empty?), *hits.map { |h| render(h) }, *notes].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'message')}#{'+' if has_more}"
         )
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -137,12 +144,12 @@ module Pikuri
       # the model report an empty folder.
       #
       # @param folder [String] the name the model gave.
-      # @param wanted [Array<MailFolder>] those it names.
-      # @param folders [Array<MailFolder>] every one.
+      # @param wanted [Array<ThunderbirdDesktop::MailFolder>] those it names.
+      # @param folders [Array<ThunderbirdDesktop::MailFolder>] every one.
       # @return [String]
       def self.folder_error(folder, wanted, folders)
         if wanted.empty?
-          return "no mail folder is named #{folder.inspect}.\nThe folders are:\n#{MailFolder.listing(folders)}"
+          return "no mail folder is named #{folder.inspect}.\nThe folders are:\n#{MailFolders.listing(folders)}"
         end
 
         excluded_note(wanted)
@@ -154,7 +161,7 @@ module Pikuri
       # advice, as Gloda still skips what is marked as spam, so a search would
       # then find nothing without a word.
       #
-      # @param folders [Array<MailFolder>] those Thunderbird keeps out of its index.
+      # @param folders [Array<ThunderbirdDesktop::MailFolder>] those Thunderbird keeps out of its index.
       # @return [String]
       def self.excluded_note(folders)
         names = folders.map { "#{_1.path} (#{_1.account})" }.join(', ')
@@ -171,14 +178,14 @@ module Pikuri
       # carries nothing the user or the model wrote. Finding nothing is often
       # the right answer, so it's no warning unless the index is empty.
       #
-      # @param stats [Hash{Symbol => Object}] {Gloda::Mail#stats}.
-      # @param profile [Profile]
+      # @param stats [Hash{Symbol => Object}] {ThunderbirdDesktop::Gloda::Mail#stats}.
+      # @param profile [ThunderbirdDesktop::Profile]
       # @param args [Hash{Symbol => String, nil}] the search's arguments.
       # @return [void]
       def self.log_empty(stats, profile, args)
         given = args.reject { |_, v| v.to_s.strip.empty? }.keys.join(', ')
         empty = stats[:messages].zero?
-        hint = ". An empty index: Thunderbird is still to build it, or #{Profile::INDEXING_SETTING} is off, " \
+        hint = ". An empty index: Thunderbird is still to build it, or #{ThunderbirdDesktop::Profile::INDEXING_SETTING} is off, " \
                'as it is by default on Fedora'
         LOGGER.add(empty ? Logger::WARN : Logger::INFO,
                    "a mail search (#{given}) found nothing in #{profile.dir}, whose index holds " \
@@ -237,7 +244,7 @@ module Pikuri
       # result rather than {DESCRIPTION}, which is fixed when the agent starts
       # and would outlive the user turning Trash on.
       #
-      # @param names [Array<String>] from {UnsearchedTrash#account_names}.
+      # @param names [Array<String>] from {ThunderbirdDesktop::UnsearchedTrash#account_names}.
       # @return [String, nil] +nil+ when every Trash was searched.
       def self.trash_note(names)
         return if names.empty?

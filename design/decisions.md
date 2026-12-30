@@ -26,7 +26,7 @@ what it already says.
 **Context.** `thunderbird_mail_search` compared `folder` with Gloda's own folder name, and its
 description suggested `INBOX`; Gloda calls that folder `Inbox`, or `Posteingang` in German, so the
 model was told that the inbox had no mail. Gloda's name is also out of date after a rename or a
-language change (`pikuri-thunderbird/design/architecture.md`, `folderLocations`).
+language change (thunderbird_desktop's `design/thunderbird.md`, `folderLocations`).
 
 **Decision.** A folder is shown by its path on the server, which its URI gives, and `folder` takes
 every name `thunderbird_mail_folders` prints: the path, its last part, the roles `inbox`, `sent` and
@@ -144,7 +144,7 @@ auto-scheduling CalDAV server schedules on the import's plain PUT, so would a se
 `SCHEDULE-AGENT=CLIENT`, the mark that tells it not to? On 2026-11-21 a rootless Cyrus 3.12 on
 the dev VM answered it, with Thunderbird 160 importing through the wizard's own calls over
 Marionette, and Thunderbird's source answered the rest. The findings are in
-`pikuri-thunderbird/design/architecture.md` § Hand-off mechanics. The gate was met: Cyrus
+thunderbird_desktop's `design/thunderbird.md` § "Hand-off mechanics". The gate was met: Cyrus
 honoured the mark, and the import kept it.
 
 **Decision.** No guests. The event carries no `ATTENDEE`, so importing it invites nobody.
@@ -269,7 +269,7 @@ never showed in this week's listing: on a real profile every missing event was a
 The rule parts that profile used: `UNTIL`, `BYDAY`, `INTERVAL`, `WKST`, `RDATE`, `COUNT`,
 `BYMONTHDAY`, `BYMONTH`, and 687 `TZID` params, mostly on `EXDATE`; no `BYSETPOS`.
 
-**Decision.** {Pikuri::Thunderbird::Recurrence} expands a series over the search range, using
+**Decision.** {ThunderbirdDesktop::Recurrence} expands a series over the search range, using
 ice_cube 0.17 for the `RRULE` value only, and tzinfo for the event's zone. Expansion runs on the
 event's wall clock rewritten as UTC, so DST can't move a 09:00 meeting, and each date goes back
 through the zone. It parses `UNTIL`, `EXDATE` and `RDATE` itself, because ice_cube's iCal reader
@@ -513,7 +513,7 @@ didn't stream under a parent that does would show its tool calls and nothing it 
 ## D_attachment_path_handle — Why does `thunderbird_mail_attachment_read` take a string path like `"2.1"` rather than a second number for a forward's attachment?
 
 **Context.** A forwarded mail reads as its headers, attachment list and text
-(`Pikuri::Thunderbird::ForwardedMail`), and Gloda's `c2attachmentNames`
+({Pikuri::Thunderbird::ForwardedMail}), and Gloda's `c2attachmentNames`
 finds a mail by the names inside a forward. So a search for "CV" lands on a
 forward whose CV the model could see listed but not open. It needed a handle
 for an attachment inside a forward, and inside a forward of a forward.
@@ -524,7 +524,7 @@ listing of the forward before it, which prints the full handle (`2.1.`) so
 the model copies it, and the walk descends any depth. The numbers are
 handles, so a forward's list must be the one Gloda shows for the same mail at
 top level. That rule was measured, not ported, on Apple Mail, Outlook and
-odd-leaf fixtures (`pikuri-thunderbird/design/architecture.md` § "What
+odd-leaf fixtures (thunderbird_desktop's `design/thunderbird.md`, "What
 `attachmentInfos` lists"); `dev/testbed/compare-forwards` re-checks it.
 
 **Alternatives rejected.**
@@ -1431,8 +1431,8 @@ SQLite files pikuri-thunderbird had ever opened.
 `prefs.js`, and finds the message by a linear scan for its `Message-ID:`
 header; the `mail` gem walks to Gloda's part number. Both tools number
 Gloda's `attachmentInfos`, so `thunderbird_mail_read` never touches the mbox.
-The verified storage facts are in `pikuri-thunderbird/design/architecture.md`
-§ "Mail: mbox on disk"; the mechanics in {Pikuri::Thunderbird::MessageStore}.
+The verified storage facts are in thunderbird_desktop's `design/thunderbird.md`
+§ "Mail: mbox on disk"; the mechanics in {ThunderbirdDesktop::MessageStore}.
 
 **Alternatives rejected.**
 
@@ -2167,7 +2167,7 @@ if a reader can run both readings in one sitting.
 - **Let the brief report absence over mail the way it does over notes.**
   Rejected because the guarantees differ: `fileindex_search` counts every
   matching note ("all shown"), while a mail search returns ranked matches up to a cap
-  and Gloda by default leaves out Junk/Trash (`pikuri-thunderbird/design/architecture.md`). The
+  and Gloda by default leaves out Junk/Trash (thunderbird_desktop's `design/thunderbird.md`). The
   search tool is already honest about its own page (it fetches `limit + 1` and
   the header says whether more exist), so what was missing was the *brief's*
   rule: report what you searched and did not find, never "they never wrote

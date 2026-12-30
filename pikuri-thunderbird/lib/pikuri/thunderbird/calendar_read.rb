@@ -7,7 +7,7 @@ module Pikuri
     # +thunderbird_calendar_search+, returns the full event: when, where,
     # status, attendees (with RSVP), and description. Inbound-only.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Calendar}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Calendar}
     # backend it queries locks; see that class's +== Sharing+.
     class CalendarRead < Pikuri::Tool
       # @return [Integer] max attendees listed individually; beyond it the list
@@ -29,7 +29,7 @@ module Pikuri
         - Pass the id from a result of the `thunderbird_calendar_search` tool.
       DESC
 
-      # @param backend [Calendar] the calendar backend.
+      # @param backend [ThunderbirdDesktop::Calendar] the calendar backend.
       # @return [CalendarRead]
       def initialize(backend:)
         @backend = backend
@@ -64,7 +64,7 @@ module Pikuri
           desc.empty? ? '(no description)' : desc
         ].join("\n")
         Pikuri::Tool::Result.new(content: detail, summary: 'Read 1 event')
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -78,7 +78,7 @@ module Pikuri
       #     - Alice Organizer <alice@example.com> — accepted
       #     - carol@example.com — tentative (optional)
       #
-      # @param people [Array<IcalLine::Attendee>, nil] +Calendar#read+'s +:attendees+.
+      # @param people [Array<ThunderbirdDesktop::IcalLine::Attendee>, nil] +Calendar#read+'s +:attendees+.
       # @return [Array<String>]
       def self.attendee_lines(people)
         people = Array(people)
@@ -97,7 +97,7 @@ module Pikuri
       end
       private_class_method :attendee_lines
 
-      # @param person [IcalLine::Attendee]
+      # @param person [ThunderbirdDesktop::IcalLine::Attendee]
       # @return [String] +"Name <email>"+, or bare email when there's no
       #   distinct display name.
       def self.who(person)
@@ -107,7 +107,7 @@ module Pikuri
       end
       private_class_method :who
 
-      # @param guest [IcalLine::Attendee]
+      # @param guest [ThunderbirdDesktop::IcalLine::Attendee]
       # @return [String] one attendee: who + RSVP + optional/resource markers.
       def self.guest_line(guest)
         line = +"#{who(guest)} — #{status_label(guest)}"
@@ -117,7 +117,7 @@ module Pikuri
       end
       private_class_method :guest_line
 
-      # @param guest [IcalLine::Attendee]
+      # @param guest [ThunderbirdDesktop::IcalLine::Attendee]
       # @return [String] human RSVP word (unknown PARTSTAT downcased; a missing
       #   one is Google's implicit "no reply").
       def self.status_label(guest)

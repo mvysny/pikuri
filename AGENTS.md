@@ -79,11 +79,12 @@ relevant its `bin/`, `prompts/`, `examples/` (a demo's sample input) and `design
 - `pikuri-web` — the tools that reach the internet: `web_search` and its engines, `web_scrape`, `fetch`, `web_read_cached`, the URL caches.
 - `pikuri-workspace` — `Filesystem` / `Confirmer` seams, the file tools, `bin/pikuri-files`. Rules: `pikuri-workspace/AGENTS.md`
 - `pikuri-fileindex` — `fileindex_search` / `fileindex_read` over the index the desktop already keeps (localsearch, else recoll), never building one, + `bin/pikuri-briefing`.
-- `pikuri-thunderbird` — local Thunderbird mail + calendar: read-only inbound tools, human-gated outbound hand-offs. Rules: `pikuri-thunderbird/AGENTS.md`
+- `pikuri-thunderbird` — local Thunderbird mail + calendar: read-only inbound tools, human-gated outbound hand-offs, over [thunderbird_desktop](https://github.com/mvysny/thunderbird_desktop). Rules: `pikuri-thunderbird/AGENTS.md`
 - `pikuri-subagents` — the `agent` tool, the `Persona` record, the bundled personas, `bin/pikuri-minions`. Rules: `pikuri-subagents/AGENTS.md`
 - `book/` — "the book", also "the guide"; `book/README.md` is the ToC and the source of truth for chapter order. Published to <https://mvysny.github.io/pikuri/> by `.github/workflows/book.yml` from `book/Gemfile`, a bundle of its own outside the root one: user-facing docs (READMEs, `SECURITY.md`) link the site, `design/` and this file link the chapters' files.
 - `assets/` — **Kuri**, the pika mascot (`kuri.svg` master, `kuri.png` raster); drawing + anatomy rule in `D_kuri_mascot`.
 - [pikuri-workshop](https://github.com/mvysny/pikuri-workshop), a separate repo — the gems that need a cage: a shell, the coding agent, the OS assistant, LSP, MCP, skills, tasks, mem0, docker extractors; and search by meaning (vectordb, rag), which needs no cage.
+- [thunderbird_desktop](https://github.com/mvysny/thunderbird_desktop), a separate repo — everything that knows Thunderbird and nothing of LLMs: finds its profile, reads its mail, contacts and calendars, opens a draft in it. A fact about Thunderbird, and the fix for one, goes there; what to tell the model about it stays here. See `design/ideas/thunderbird-desktop.md`.
 - `bin/pikuri-*` — demo entry points a user runs, not gem executables, with their prompts in `prompts/`; production binaries live downstream.
 - `dev/` — tooling for whoever develops pikuri, never run by a user or a reader; a gem's own lives in `<gem>/dev/`. `dev/demo-home/build` builds the demo `~/Documents` on a machine with no files of its own there (the dev VM); `pikuri-thunderbird/dev/testbed/` adds the demo mailbox on top. See `D_thunderbird_testbed`.
 

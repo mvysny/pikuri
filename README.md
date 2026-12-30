@@ -95,7 +95,9 @@ in:
   - [`pikuri-thunderbird`](pikuri-thunderbird/README.md) — the
     local Thunderbird profile as read-only mail/calendar
     tools plus two human-gated hand-offs. No network, no
-    autonomous send.
+    autonomous send. It stands on
+    [`thunderbird_desktop`](https://github.com/mvysny/thunderbird_desktop), which
+    reads the profile and knows nothing of LLMs.
   - The power tools, which run code you didn't write and so need a
     cage (`pikuri-code`, `pikuri-os`, `pikuri-lsp`, `pikuri-mcp`,
     `pikuri-skills`, `pikuri-tasks`, `pikuri-memory`,

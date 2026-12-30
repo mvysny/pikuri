@@ -19,9 +19,9 @@ module Pikuri
     # button from, live and replayed. Wherever it offers the draft, the user
     # must see all of it before it leaves: {OUTBOUND_LEGS} grades the tools
     # +:human_reviewed+ on that. And it builds what it offers through the
-    # format's builder here, {MailtoUri} or {IcsEvent}, since a draft's text
+    # format's builder here, {ThunderbirdDesktop::MailtoUri} or {ThunderbirdDesktop::IcsEvent}, since a draft's text
     # is not escaped for any format, and that escaping is the injection
-    # defense. Only a {Launcher::Error} comes back to the model as an
+    # defense. Only a {ThunderbirdDesktop::Launcher::Error} comes back to the model as an
     # +Error:+; anything else a host's raises is a bug, and propagates. See
     # +D_thunderbird_handoff+.
     #
@@ -29,15 +29,16 @@ module Pikuri
     #
     # A +mailto:+ threads too, but opens from the default identity whichever
     # account the mail reached, and in an HTML compose window its +> + lines go
-    # out as literal text. An +X-Unsent+ +.eml+ ({ReplyDraft}) opens from the
+    # out as literal text. An +X-Unsent+ +.eml+ ({ThunderbirdDesktop::ReplyDraft}) opens from the
     # identity its +From+ names, in the plain-text editor, which sends the quote
-    # as a quote (+design/architecture.md+ § "Hand-off mechanics").
+    # as a quote (thunderbird_desktop's
+    # +design/thunderbird.md+ § "Hand-off mechanics").
     class Handoff
       # A mail to open as a draft: a new one, or a reply when +thread+ names
       # the mail it answers. Its recipients, subject and the model's text
       # passed {ComposeGuard}; a reply's quote is the original's, as in any
       # mail app's reply; and +thread+ keeps only what
-      # {ReplyDraft.references} lets through, whoever builds it. None of it
+      # {ThunderbirdDesktop::ReplyDraft.references} lets through, whoever builds it. None of it
       # is escaped for a format.
       #
       # @!attribute [r] to
@@ -45,7 +46,7 @@ module Pikuri
       # @!attribute [r] body
       #   @return [String] plain text; a reply's ends with the quote
       # @!attribute [r] from
-      #   @return [Accounts::Identity, nil] the identity a reply leaves from; nil
+      #   @return [ThunderbirdDesktop::Accounts::Identity, nil] the identity a reply leaves from; nil
       #     leaves it to the mail app
       # @!attribute [r] cc
       #   @return [Array<String>]
@@ -59,7 +60,7 @@ module Pikuri
       Mail = Data.define(:to, :body, :from, :cc, :bcc, :subject, :thread) do
         # @return [Handoff::Mail]
         def initialize(to:, body:, from: nil, cc: [], bcc: [], subject: nil, thread: [])
-          super(to:, body:, from:, cc:, bcc:, subject:, thread: ReplyDraft.references(thread))
+          super(to:, body:, from:, cc:, bcc:, subject:, thread: ThunderbirdDesktop::ReplyDraft.references(thread))
         end
 
         # @return [Boolean] whether it answers a mail
@@ -69,7 +70,7 @@ module Pikuri
       # An event to add to a calendar the user picks. Its text is the model's
       # own, unvetted and unescaped: a newline in +description+ is a newline,
       # which in a hand-built +.ics+ would let it inject an +ATTENDEE+ or a
-      # second +VEVENT+. {IcsEvent} escapes it.
+      # second +VEVENT+. {ThunderbirdDesktop::IcsEvent} escapes it.
       #
       # @!attribute [r] title
       #   @return [String]
@@ -91,12 +92,17 @@ module Pikuri
         end
       end
 
-      # @param profile [Profile] stages a reply's +.eml+ and an event's +.ics+
-      #   ({Profile#stage})
-      # @param launcher [Launcher] test seam; what opens Thunderbird
+      # @return [String] the folder a draft's file is staged in
+      OUTBOX_NAME = 'pikuri-outbox'
+
+      # @param profile [ThunderbirdDesktop::Profile] of the Thunderbird that opens the drafts;
+      #   a reply's +.eml+ and an event's +.ics+ are staged for it ({ThunderbirdDesktop::Outbox})
+      #   until pikuri exits
+      # @param launcher [ThunderbirdDesktop::Launcher] test seam; what opens Thunderbird
       # @return [Handoff]
-      def initialize(profile:, launcher: Launcher.new)
+      def initialize(profile:, launcher: ThunderbirdDesktop::Launcher.new)
         @profile = profile
+        @outbox = nil
         @launcher = launcher
       end
 
@@ -104,33 +110,41 @@ module Pikuri
       #   machine; a host's answers false when it offers it elsewhere
       def opens_thunderbird? = true
 
-      # Opens a new mail's +mailto:+ ({MailtoUri}) in a compose window, or a
-      # reply's staged +.eml+ ({ReplyDraft}) as a draft from its +from+.
+      # Opens a new mail's +mailto:+ ({ThunderbirdDesktop::MailtoUri}) in a compose window, or a
+      # reply's staged +.eml+ ({ThunderbirdDesktop::ReplyDraft}) as a draft from its +from+.
       #
       # @param draft [Handoff::Mail]
       # @return [Hash{String => Object}] nothing for the result's +extra+
-      # @raise [Launcher::Error] when Thunderbird can't be started
+      # @raise [ThunderbirdDesktop::Launcher::Error] when Thunderbird can't be started
       def mail(draft)
         if draft.reply?
-          @launcher.launch(@profile.stage(ReplyDraft.build(from: draft.from, to: draft.to, cc: draft.cc,
-                                                           subject: draft.subject, thread: draft.thread,
-                                                           body: draft.body), 'eml'))
+          eml = ThunderbirdDesktop::ReplyDraft.build(from: draft.from, to: draft.to, cc: draft.cc,
+                                                     subject: draft.subject, thread: draft.thread, body: draft.body)
+          @launcher.launch(outbox.stage(eml, 'eml'))
         else
-          @launcher.launch(MailtoUri.build(to: draft.to, cc: draft.cc, bcc: draft.bcc, subject: draft.subject,
-                                           body: draft.body))
+          @launcher.launch(ThunderbirdDesktop::MailtoUri.build(to: draft.to, cc: draft.cc, bcc: draft.bcc,
+                                                               subject: draft.subject, body: draft.body))
         end
         {}
       end
 
-      # Opens the event's staged +.ics+ ({IcsEvent}) in Thunderbird's import
+      # Opens the event's staged +.ics+ ({ThunderbirdDesktop::IcsEvent}) in Thunderbird's import
       # wizard, where the user picks the calendar.
       #
       # @param draft [Handoff::Event]
       # @return [Hash{String => Object}] nothing for the result's +extra+
-      # @raise [Launcher::Error] when Thunderbird can't be started
+      # @raise [ThunderbirdDesktop::Launcher::Error] when Thunderbird can't be started
       def event(draft)
-        @launcher.launch(@profile.stage(IcsEvent.build(**draft.to_h), 'ics'))
+        @launcher.launch(outbox.stage(ThunderbirdDesktop::IcsEvent.build(**draft.to_h), 'ics'))
         {}
+      end
+
+      private
+
+      # @return [ThunderbirdDesktop::Outbox] made for the first draft that needs a file
+      def outbox
+        @outbox ||= ThunderbirdDesktop::Outbox.new(profile: @profile, name: OUTBOX_NAME)
+                                              .tap { Pikuri::Finalizers.register(_1) }
       end
     end
   end

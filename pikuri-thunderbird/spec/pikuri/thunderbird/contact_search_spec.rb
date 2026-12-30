@@ -4,7 +4,7 @@ require 'tmpdir'
 require 'sqlite3'
 
 describe 'thunderbird_contact_search' do
-  Contacts = Pikuri::Thunderbird::Gloda::Contacts
+  Contacts = ThunderbirdDesktop::Gloda::Contacts
   ContactSearch = Pikuri::Thunderbird::ContactSearch
 
   US = 1_000_000
@@ -59,7 +59,7 @@ describe 'thunderbird_contact_search' do
   # both work through it; the underlying Gloda is closed on the way out).
   def with_contacts
     Dir.mktmpdir do |dir|
-      gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'cache'))
+      gloda = ThunderbirdDesktop::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'cache'))
       begin
         yield Contacts.new(gloda: gloda)
       ensure
@@ -68,113 +68,33 @@ describe 'thunderbird_contact_search' do
     end
   end
 
-  it 'ranks the real contact above a same-name spoofer, with the Sent signal' do
+  it 'renders ranked Name <addr> candidates with a familiarity signal' do
     with_contacts do |contacts|
-      cands = contacts.resolve(query: 'martin', limit: 10)
-      addrs = cands.map { |c| c[:address] }
-      assert_equal 'martin@vysny.me', addrs.first, 'the mailed contact ranks first'
-      assert_includes addrs, 'evil@phish.example', 'the spoofer still surfaces (honest)'
-      assert_operator addrs.index('martin@vysny.me'), :<, addrs.index('evil@phish.example')
-
-      real = cands.find { |c| c[:address] == 'martin@vysny.me' }
-      assert_equal 1, real[:sent], 'the Sent message counts as mailed-to'
-      assert_equal 'Martin Vysny', real[:name], 'the most-seen display name wins'
-      spoof = cands.find { |c| c[:address] == 'evil@phish.example' }
-      assert_equal 0, spoof[:sent], 'a spoofer is never in Sent'
+      out = ContactSearch.new(backend: contacts).run('query' => 'martin').to_s
+      assert_match(/contacts \(best first\)/, out)
+      assert_match(/Martin Vysny <martin@vysny\.me>/, out)
+      assert_match(/established contact/, out)          # has Sent history
+      assert_match(/<evil@phish\.example>/, out)
+      assert_match(/verify the address/, out)           # received-only
     end
   end
 
-  it 'never surfaces my own address or a co-recipient for a name query' do
+  it 'reports no match plainly' do
     with_contacts do |contacts|
-      addrs = contacts.resolve(query: 'martin', limit: 10).map { |c| c[:address] }
-      refute_includes addrs, 'me@example.com', 'own address on the Sent message is filtered out'
+      assert_match(/No contacts found/, ContactSearch.new(backend: contacts).run('query' => 'zzznobody').to_s)
     end
   end
 
-  it 'extracts a bare address and drops the "undefined" name noise' do
-    with_contacts do |contacts|
-      cand = contacts.resolve(query: 'synergi', limit: 10).first
-      assert_equal 'support@synergi.so', cand[:address]
-      assert_nil cand[:name], 'a literal "undefined" is not a display name'
-    end
-  end
-
-  it 'returns every matching recipient in a multi-recipient cell (domain query)' do
-    with_contacts do |contacts|
-      addrs = contacts.resolve(query: 'acme', limit: 10).map { |c| c[:address] }
-      assert_equal %w[alice@acme.com bob@acme.com], addrs.sort
-    end
-  end
-
-  it 'reverse-resolves an address to its display name' do
-    with_contacts do |contacts|
-      cand = contacts.resolve(query: 'evil@phish.example', limit: 10).first
-      assert_equal 'evil@phish.example', cand[:address]
-      assert_equal 'Martin Vysny', cand[:name]
-    end
-  end
-
-  it 'returns nothing for an empty or unmatched query' do
-    with_contacts do |contacts|
-      assert_empty contacts.resolve(query: '', limit: 10)
-      assert_empty contacts.resolve(query: 'nobodyhere', limit: 10)
-    end
-  end
-
-  it 'counts a domain as known only once the user has sent mail to it (novelty)' do
-    with_contacts do |contacts|
-      # phish.example and synergi.so only ever wrote to the user: an attacker
-      # earns "known" by writing first, so received mail must not count.
-      assert_equal %w[vysny.me acme.com],
-                   contacts.domains_sent_to(%w[vysny.me acme.com phish.example synergi.so ghost.example])
-      # A substring of a Sent recipient's domain is not that domain.
-      assert_empty contacts.domains_sent_to(%w[acme.co vysny.me.evil.example])
-      assert_empty contacts.domains_sent_to([])
-    end
-  end
-
-  it 'cannot answer novelty when no Sent-folder mail is indexed' do
+  it 'Errors, naming the setting, when the index holds no mail at all' do
     Dir.mktmpdir do |dir|
       path = make_gloda(dir)
-      SQLite3::Database.new(path) { |db| db.execute('UPDATE folderLocations SET indexingPriority = 50') }
-      gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
+      SQLite3::Database.new(path) { |db| db.execute('UPDATE messages SET deleted = 1') }
+      gloda = ThunderbirdDesktop::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
       begin
-        assert_nil Contacts.new(gloda: gloda).domains_sent_to(%w[vysny.me])
+        out = ContactSearch.new(backend: Contacts.new(gloda: gloda)).run('query' => 'martin').to_s
+        assert_match(/\AError: Thunderbird's mail index is empty.*Turn on search across all email accounts/, out)
       ensure
         gloda.close
-      end
-    end
-  end
-
-  describe 'the tool' do
-    it 'renders ranked Name <addr> candidates with a familiarity signal' do
-      with_contacts do |contacts|
-        out = ContactSearch.new(backend: contacts).run('query' => 'martin').to_s
-        assert_match(/contacts \(best first\)/, out)
-        assert_match(/Martin Vysny <martin@vysny\.me>/, out)
-        assert_match(/established contact/, out)          # has Sent history
-        assert_match(/<evil@phish\.example>/, out)
-        assert_match(/verify the address/, out)           # received-only
-      end
-    end
-
-    it 'reports no match plainly' do
-      with_contacts do |contacts|
-        assert_match(/No contacts found/, ContactSearch.new(backend: contacts).run('query' => 'zzznobody').to_s)
-      end
-    end
-
-    it 'Errors, naming the setting, when the index holds no mail at all' do
-      Dir.mktmpdir do |dir|
-        path = make_gloda(dir)
-        SQLite3::Database.new(path) { |db| db.execute('UPDATE messages SET deleted = 1') }
-        gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
-        begin
-          out = ContactSearch.new(backend: Contacts.new(gloda: gloda)).run('query' => 'martin').to_s
-          assert_match(/\AError: Thunderbird's mail index is empty.*Turn on search across all email accounts/, out)
-        ensure
-          gloda.close
-        end
       end
     end
   end

@@ -162,10 +162,10 @@ describe Pikuri::Thunderbird::MailAttachmentRead do
   def with_tools(stored: true)
     Dir.mktmpdir do |dir|
       make_profile(dir, stored:)
-      profile = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
-      gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(dir, 'gc'))
-      mail = Pikuri::Thunderbird::Gloda::Mail.new(gloda:)
-      store = Pikuri::Thunderbird::MessageStore.new(profile:)
+      profile = ThunderbirdDesktop::Profile.new(dir: dir, variant: :override)
+      gloda = ThunderbirdDesktop::Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(dir, 'gc'))
+      mail = ThunderbirdDesktop::Gloda::Mail.new(gloda:)
+      store = ThunderbirdDesktop::MessageStore.new(profile:)
       yield described_class.new(backend: mail, store:), Pikuri::Thunderbird::MailRead.new(backend: mail)
     ensure
       gloda&.close

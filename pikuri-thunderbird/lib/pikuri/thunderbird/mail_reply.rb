@@ -35,7 +35,7 @@ module Pikuri
     # is why mail the user sent is refused: a draft's recipients never got it.
     #
     # Sharing: +P_one_agent+ on its own account, as {MailCompose}: the human at
-    # each compose window is the serialization point. Its {Gloda} backend is
+    # each compose window is the serialization point. Its {ThunderbirdDesktop::Gloda} backend is
     # +P_shared_locked+.
     class MailReply < Pikuri::Tool
       # @return [String] the pre-send checklist, as {MailCompose::CHECKLIST}.
@@ -81,12 +81,12 @@ module Pikuri
         'Offer the user a threaded reply to one local Thunderbird message, to open in their own mail app, review ' \
         "and send. This does NOT send mail: the user opens the draft, checks it and sends it themselves.\n\n#{USAGE}"
 
-      # @param mail [Gloda::Mail] finds the original and its decoded text.
-      # @param store [MessageStore] the original's headers, which Gloda
+      # @param mail [ThunderbirdDesktop::Gloda::Mail] finds the original and its decoded text.
+      # @param store [ThunderbirdDesktop::MessageStore] the original's headers, which Gloda
       #   doesn't keep (+Reply-To+, +References+, To apart from Cc).
-      # @param profile [Profile] the identities ({Accounts}).
+      # @param profile [ThunderbirdDesktop::Profile] the identities ({ThunderbirdDesktop::Accounts}).
       # @param handoff [Handoff] where the vetted draft goes
-      # @param contacts [Gloda::Contacts, nil] resolver for {ComposeGuard}'s
+      # @param contacts [ThunderbirdDesktop::Gloda::Contacts, nil] resolver for {ComposeGuard}'s
       #   recipient-novelty check.
       # @return [MailReply]
       def initialize(mail:, store:, profile:, handoff:, contacts: nil)
@@ -124,7 +124,7 @@ module Pikuri
         raw = @store.raw_message(message_id: rec[:message_id], folder_uris: rec[:folder_uris]) or
           return Pikuri::Tool::Result.error("this message is no longer stored on this computer, #{elsewhere}")
         original = ::Mail.new(raw[/\A.*?\r?\n\r?\n/m] || raw)
-        accounts = Accounts.read(@profile)
+        accounts = ThunderbirdDesktop::Accounts.read(@profile)
         mine = accounts.identities.map { _1.email.downcase }
         from = addresses(original, 'From')
         if from.any? { mine.include?(_1.downcase) }
@@ -137,7 +137,7 @@ module Pikuri
                                body:, echo: false)
         return Pikuri::Tool::Result.error(verdict.error) unless verdict.ok
 
-        quote = ReplyDraft.quote(text: rec[:body], author: author(original, from), date: rec[:date])
+        quote = ThunderbirdDesktop::ReplyDraft.quote(text: rec[:body], author: author(original, from), date: rec[:date])
         extra = @handoff.mail(Handoff::Mail.new(from: identity(original, rec[:folder_uris].first, accounts),
                                                 to: verdict.to, cc: verdict.cc, subject: verdict.subject,
                                                 thread: [*chain(original), rec[:message_id]],
@@ -145,13 +145,13 @@ module Pikuri
         opens = @handoff.opens_thunderbird?
         Pikuri::Tool::Result.new(content: [opens ? CHECKLIST : OFFER_CHECKLIST, *verdict.notes].join("\n\n"),
                                  summary: opens ? 'Reply handed to Thunderbird' : 'Reply offered to the user', extra:)
-      rescue Launcher::Error, MessageStore::Error, DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::Launcher::Error, ThunderbirdDesktop::MessageStore::Error, ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
       private
 
-      # @param rec [Hash] from {Gloda::Mail#read}.
+      # @param rec [Hash] from {ThunderbirdDesktop::Gloda::Mail#read}.
       # @return [String, nil] why this message can't be answered from here.
       def refusal(rec)
         if !rec[:downloaded]
@@ -203,7 +203,7 @@ module Pikuri
       # the first of the user's addresses its To, then Cc, names, else the
       # default of the account whose folder holds it.
       #
-      # @return [Accounts::Identity, nil] +nil+ leaves it to Thunderbird.
+      # @return [ThunderbirdDesktop::Accounts::Identity, nil] +nil+ leaves it to Thunderbird.
       def identity(header, folder_uri, accounts)
         mine = accounts.identities
         (addresses(header, 'To') + addresses(header, 'Cc')).each do |addr|

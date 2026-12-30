@@ -6,7 +6,7 @@ require 'tzinfo'
 module Pikuri
   module Thunderbird
     # Shared presentation helpers turning backend records into the compact,
-    # LLM-facing text the tools emit. Kept out of {Gloda}/{Calendar} so those
+    # LLM-facing text the tools emit. Kept out of {ThunderbirdDesktop::Gloda}/{ThunderbirdDesktop::Calendar} so those
     # stay pure data accessors (raw {Time}s + tz strings), and out of the
     # tool classes so mail/calendar render dates identically.
     module DateHelpers
@@ -22,7 +22,7 @@ module Pikuri
       # own zone's clock when that one differs. An all-day event is a date or
       # a date range, honoring the iCal exclusive DTEND.
       #
-      # @param event [Hash] a {Calendar} record (+:start+, +:end+, +:all_day+,
+      # @param event [Hash] a {ThunderbirdDesktop::Calendar} record (+:start+, +:end+, +:all_day+,
       #   +:start_tz+).
       # @return [String]
       def self.when_label(event)

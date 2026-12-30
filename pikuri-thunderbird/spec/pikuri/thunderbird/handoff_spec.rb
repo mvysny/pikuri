@@ -9,7 +9,7 @@ describe Pikuri::Thunderbird::Handoff do
     opened = @opened
     launcher = Object.new
     launcher.define_singleton_method(:launch) { |arg| opened << arg }
-    described_class.new(profile: Pikuri::Thunderbird::Profile.new(dir:, variant: :override), launcher:)
+    described_class.new(profile: ThunderbirdDesktop::Profile.new(dir:, variant: :override), launcher:)
   end
 
   it 'opens a new mail as a mailto: URI, saving nothing with the result' do
@@ -25,7 +25,7 @@ describe Pikuri::Thunderbird::Handoff do
 
   it 'opens a reply as a staged draft from its identity, threaded' do
     Dir.mktmpdir do |dir|
-      me = Pikuri::Thunderbird::Accounts::Identity.new(email: 'me@x.com', name: 'Me')
+      me = ThunderbirdDesktop::Accounts::Identity.new(email: 'me@x.com', name: 'Me')
       handoff(dir).mail(Pikuri::Thunderbird::Handoff::Mail.new(from: me, to: ['a@x.com'], subject: 'Re: Hi',
                                                                body: 'Yes.', thread: %w[1@x 2@x]))
       assert_equal File.join(dir, 'pikuri-outbox'), File.dirname(@opened.first)

@@ -5,18 +5,18 @@ module Pikuri
     # The +thunderbird_contact_search+ tool — resolve a person's name (or a
     # partial address) to the email address(es) the user has actually
     # corresponded with, ranked by familiarity. Inbound-only (a pure read,
-    # no egress leg), registered whenever {Gloda} is present — like mail
+    # no egress leg), registered whenever {ThunderbirdDesktop::Gloda} is present — like mail
     # search, and independently useful ("what's Jon's address?").
     #
     # Its reason to exist is {MailCompose}: the user says "email Jon Snow a
     # summary," the model has a *name* and compose needs an *address*. Rather
     # than invent one (a mis-send / exfil risk) or stop to ask, resolve it
-    # against the user's own correspondence graph via {Gloda::Contacts#resolve}.
+    # against the user's own correspondence graph via {ThunderbirdDesktop::Gloda::Contacts#resolve}.
     # It returns *ranked candidates and never auto-picks* — a look-alike
     # sender of received mail can surface, so the human reviewing the To field
     # stays the last line (same posture as {ComposeGuard}).
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Gloda}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
     # backend it queries locks; see that class's +== Sharing+.
     class ContactSearch < Pikuri::Tool
       # @return [Integer] default / max candidates returned (a short
@@ -35,7 +35,7 @@ module Pikuri
         - Reads Thunderbird's own local index only; it never connects to any server.
       DESC
 
-      # @param backend [Gloda::Contacts] the contact resolver.
+      # @param backend [ThunderbirdDesktop::Gloda::Contacts] the contact resolver.
       # @return [ContactSearch]
       def initialize(backend:)
         @backend = backend
@@ -61,7 +61,7 @@ module Pikuri
         limit = limit.to_i.clamp(1, MAX_LIMIT)
         candidates = backend.resolve(query:, limit:)
         if candidates.empty?
-          return Pikuri::Tool::Result.error(Gloda::EMPTY) if backend.empty?
+          return Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX) if backend.empty?
 
           return Pikuri::Tool::Result.new(content: "No contacts found matching #{query.inspect}.",
                                           summary: 'Found 0 contacts')
@@ -72,11 +72,11 @@ module Pikuri
           content: [header, *candidates.map { |c| render(c) }].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(candidates.size, 'contact')}"
         )
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
-      # @param c [Hash] one candidate from {Gloda::Contacts#resolve}.
+      # @param c [Hash] one candidate from {ThunderbirdDesktop::Gloda::Contacts#resolve}.
       # @return [String]
       def self.render(c)
         who = c[:name].to_s.empty? ? c[:address] : "#{c[:name]} <#{c[:address]}>"

@@ -16,11 +16,11 @@ describe Pikuri::Thunderbird::CalendarCreate do
     opened = @opened
     launcher = Object.new
     launcher.define_singleton_method(:launch) do |arg|
-      raise Pikuri::Thunderbird::Launcher::Error, 'thunderbird not found' if raising
+      raise ThunderbirdDesktop::Launcher::Error, 'thunderbird not found' if raising
 
       opened << arg
     end
-    profile = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
+    profile = ThunderbirdDesktop::Profile.new(dir: dir, variant: :override)
     Pikuri::Thunderbird::CalendarCreate.new(handoff: Pikuri::Thunderbird::Handoff.new(profile:, launcher:))
   end
 

@@ -14,7 +14,7 @@ module Pikuri
     #
     # * mail search + read + attachment read + contact search — registered
     #   only when the Gloda index exists and Thunderbird keeps it current
-    #   ({Profile#gloda_indexing?}); with indexing off the file stays, frozen,
+    #   ({ThunderbirdDesktop::Profile#gloda_indexing?}); with indexing off the file stays, frozen,
     #   and would answer without the newest mail. A host without a live index
     #   gets no fallback over the +.msf+ summaries and mbox files: that's a
     #   Mork parser and a second, weaker search, for a one-checkbox fix a host
@@ -50,9 +50,9 @@ module Pikuri
     # is that a surface is present checks {#mail_wired?} after construction
     # rather than assuming.
     #
-    # When Thunderbird isn't installed ({Profile.discover} returns +nil+),
+    # When Thunderbird isn't installed ({ThunderbirdDesktop::Profile.discover} returns +nil+),
     # nothing is registered and the agent still constructs. An *ambiguous*
-    # install (say, mail accounts under two roots) raises from {Profile.discover} —
+    # install (say, mail accounts under two roots) raises from {ThunderbirdDesktop::Profile.discover} —
     # loud, with the fix — rather than guessing.
     #
     # By default this is the search-only, no-egress surface. The outbound
@@ -77,12 +77,12 @@ module Pikuri
     #
     # == One instance per agent
     #
-    # An instance mints its own snapshot base and owns the {Gloda} / {Calendar}
+    # An instance mints its own snapshot base and owns the {ThunderbirdDesktop::Gloda} / {ThunderbirdDesktop::Calendar}
     # it builds (closing them on the agent's +on_close+), so handing one
     # extension to two agents puts two backends on one snapshot path, where
     # they +cp -f+ under each other's open fd. Give each agent its own
     # extension. To share the ~1 s index rebuild between agents instead, share
-    # the *backend*: both are +P_shared_locked+ (see {Gloda}'s +== Sharing+),
+    # the *backend*: both are +P_shared_locked+ (see {ThunderbirdDesktop::Gloda}'s +== Sharing+),
     # so a host builds one and registers the tools on their +backend:+ keyword
     # itself. There is deliberately no +gloda:+ keyword here — the seam would
     # have to hand this class's +on_close+ ownership back to the host, and no
@@ -211,15 +211,15 @@ module Pikuri
 
       # @param c [Pikuri::Agent::Configurator]
       # @return [void]
-      # @raise [Profile::DiscoveryError] on an ambiguous install (fail loud).
+      # @raise [ThunderbirdDesktop::Profile::DiscoveryError] on an ambiguous install (fail loud).
       def configure(c)
-        profile = Profile.discover(profile_dir: @profile_dir)
+        profile = ThunderbirdDesktop::Profile.discover(profile_dir: @profile_dir)
         unless profile
-          LOGGER.warn("no Thunderbird profile found; thunderbird_* tools disabled. Looked in #{Profile.survey}")
+          LOGGER.warn("no Thunderbird profile found; thunderbird_* tools disabled. Looked in #{ThunderbirdDesktop::Profile.survey}")
           return
         end
         LOGGER.info("Thunderbird profile: #{profile.dir} (#{profile.index_label})" \
-                    "#{". Found in #{Profile.survey}" unless @profile_dir}")
+                    "#{". Found in #{ThunderbirdDesktop::Profile.survey}" unless @profile_dir}")
 
         # Gloda backs mail *and* contacts, and also the resolver behind
         # compose's novelty warn — so it is built when any of the three wants
@@ -248,7 +248,7 @@ module Pikuri
       # a warning, wire nothing, the agent still constructs), which is right for a
       # general host and wrong for one that just told its user it added a
       # private + untrusted leg. "Wired" and not "available" on purpose —
-      # {Gloda#available?} answers whether an index exists, this answers
+      # {ThunderbirdDesktop::Gloda#available?} answers whether an index exists, this answers
       # whether the leg attached, and with +surfaces:+ the second can now be
       # +false+ by the host's own choice.
       #
@@ -281,12 +281,13 @@ module Pikuri
       # is *not* gated on the +:contacts+ surface, because compose's novelty
       # warn is a safety check rather than a tool the model can call.
       #
-      # @return [Array(Gloda::Contacts, Gloda::Mail, MessageStore), nil] the
+      # @return [Array(ThunderbirdDesktop::Gloda::Contacts, ThunderbirdDesktop::Gloda::Mail, ThunderbirdDesktop::MessageStore), nil] the
       #   resolver, then the mail backend and store when +:mail+ was wired
       #   (else +nil+ each); +nil+ when the index is absent or frozen (both
       #   Gloda-backed surfaces then omitted, however loudly asked for).
       def wire_gloda(c, profile)
-        gloda = Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(@cache_base, 'mail'))
+        gloda = ThunderbirdDesktop::Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(@cache_base, 'mail'))
+        Pikuri::Finalizers.register { gloda.delete_snapshot }
         unless gloda.available?
           LOGGER.warn("Gloda index absent (#{profile.gloda_path}); mail and contact tools disabled.")
           return nil
@@ -294,18 +295,18 @@ module Pikuri
         setting = profile.gloda_setting
         if setting == :off
           LOGGER.warn("Thunderbird's search is off, so #{profile.gloda_path} gets no new mail; mail and contact " \
-                      "tools disabled. To turn it on: #{Profile::INDEXING_SETTING}")
+                      "tools disabled. To turn it on: #{ThunderbirdDesktop::Profile::INDEXING_SETTING}")
           return nil
         end
         if setting == :unknown
           LOGGER.info("can't tell whether Thunderbird keeps #{profile.gloda_path} current: its prefs.js doesn't say, " \
-                      "and its default preferences can't be read. If new mail is missing, check #{Profile::INDEXING_SETTING}")
+                      "and its default preferences can't be read. If new mail is missing, check #{ThunderbirdDesktop::Profile::INDEXING_SETTING}")
         end
 
-        contacts = Gloda::Contacts.new(gloda: gloda)
+        contacts = ThunderbirdDesktop::Gloda::Contacts.new(gloda: gloda)
         if @surfaces.include?(:mail)
-          mail = Gloda::Mail.new(gloda: gloda)
-          store = MessageStore.new(profile:)
+          mail = ThunderbirdDesktop::Gloda::Mail.new(gloda: gloda)
+          store = ThunderbirdDesktop::MessageStore.new(profile:)
           c.add_tool MailSearch.new(backend: mail, profile:)
           c.add_tool MailFolders.new(backend: mail, profile:)
           c.add_tool MailRead.new(backend: mail)
@@ -324,8 +325,9 @@ module Pikuri
 
       # @return [void]
       def wire_calendar(c, profile)
-        calendar = Calendar.new(calendar_dbs: profile.calendar_dbs,
-                                cache_dir: File.join(@cache_base, 'calendar'))
+        calendar = ThunderbirdDesktop::Calendar.new(calendar_dbs: profile.calendar_dbs,
+                                                  cache_dir: File.join(@cache_base, 'calendar'))
+        Pikuri::Finalizers.register { calendar.delete_snapshot }
         c.add_tool CalendarSearch.new(backend: calendar)
         c.add_tool CalendarRead.new(backend: calendar)
         c.on_close { calendar.close }

@@ -51,28 +51,19 @@ Gem::Specification.new do |spec|
   ]
   spec.require_paths = ['lib']
 
-  # Agent runtime + Tool base class + Extension protocol + the Subprocess
-  # chokepoint (used for the reflink snapshot copy) + Finalizers (snapshot
-  # reaping) all live in pikuri-core. Lockstep-versioned.
+  # Agent runtime + Tool base class + Extension protocol + the Extractor
+  # registry + Finalizers (snapshot reaping). Lockstep-versioned.
   spec.add_dependency 'pikuri-core', "= #{Pikuri::VERSION}"
 
-  # Gloda + the calendar stores are SQLite; we read them via the sqlite3
-  # gem (SQLite 3.53.2 ships FTS5, which the ephemeral mail index needs).
-  # We only ever open the plain tables + build our own FTS5 — never
-  # Gloda's mozporter-tokenized fts3 vtable, which the gem cannot resolve.
-  spec.add_dependency 'sqlite3', '~> 2.9'
+  # Everything that knows Thunderbird: its profile, search index, mail and
+  # calendar stores, and how to open a draft in it. Versioned on its own.
+  spec.add_dependency 'thunderbird_desktop', '~> 0.1'
 
-  # Parse-only MIME, to walk a stored message to one attachment part. Never
-  # used to send: `require 'mail'` loads Net::SMTP, but nothing here calls
+  # Parse-only: a stored message, down to one attachment part, and the headers
+  # a reply answers. `require 'mail'` loads Net::SMTP, but nothing here calls
   # Mail#deliver or delivery_method.
   spec.add_dependency 'mail', '~> 2.9'
 
-  # Expands a recurring event's RRULE into its dates within a search window.
-  # 0.17.0 audited: no network, IPC, eval or file writes; it has no loop
-  # guard of its own, so Recurrence bounds frequency, COUNT and the window.
-  spec.add_dependency 'ice_cube', '~> 0.17'
-
-  # The event's Olson zone, so a 10:00 Helsinki weekly stays 10:00 across
-  # DST. Reads the system's /usr/share/zoneinfo; no tzinfo-data needed.
+  # Shows an event on its own zone's clock beside the machine's.
   spec.add_dependency 'tzinfo', '~> 2.0'
 end

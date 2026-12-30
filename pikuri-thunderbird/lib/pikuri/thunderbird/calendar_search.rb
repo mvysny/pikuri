@@ -19,7 +19,7 @@ module Pikuri
     # bare "no results" — and the same fact rides the description, so the LLM
     # can advise proactively before any empty search.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Calendar}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Calendar}
     # backend it queries locks; see that class's +== Sharing+.
     class CalendarSearch < Pikuri::Tool
       DEFAULT_LIMIT = 15
@@ -47,7 +47,7 @@ module Pikuri
         - Read an event in full with the `thunderbird_calendar_read` tool.
       DESC
 
-      # @param backend [Calendar] the calendar backend.
+      # @param backend [ThunderbirdDesktop::Calendar] the calendar backend.
       # @return [CalendarSearch]
       def initialize(backend:)
         @backend = backend
@@ -102,7 +102,7 @@ module Pikuri
         )
       rescue ArgumentError => e
         Pikuri::Tool::Result.error("bad date filter (#{e.message}).")
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 

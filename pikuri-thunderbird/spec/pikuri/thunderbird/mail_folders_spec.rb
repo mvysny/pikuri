@@ -6,7 +6,7 @@ require 'sqlite3'
 # The folder names, and how the search and the folder listing use them. The
 # folderLocations rows follow what Thunderbird 162 wrote in German, for a server
 # with English folder names and one with German ones.
-describe Pikuri::Thunderbird::MailFolder do
+describe Pikuri::Thunderbird::MailFolders do
   ALEX = 'imap://alex%40novak.example@127.0.0.1'
   PERSONAL = 'imap://alex.novak%40kotiposti.example@127.0.0.1'
 
@@ -59,8 +59,8 @@ describe Pikuri::Thunderbird::MailFolder do
         user_pref("mail.server.server2.trash_folder_name", "Papierkorb");
         #{prefs}
       JS
-      gloda = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
-      yield Pikuri::Thunderbird::Gloda::Mail.new(gloda:), Pikuri::Thunderbird::Profile.new(dir:, variant: :override)
+      gloda = ThunderbirdDesktop::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'cache'))
+      yield ThunderbirdDesktop::Gloda::Mail.new(gloda:), ThunderbirdDesktop::Profile.new(dir:, variant: :override)
       gloda.close
     end
   end
@@ -84,30 +84,10 @@ describe Pikuri::Thunderbird::MailFolder do
       Unsent Messages (also: Postausgang), not searched
   TEXT
 
-  describe '.path_of' do
-    it 'is the name on the server, decoded' do
-      { "#{ALEX}/INBOX/Sub" => 'INBOX/Sub',
-        'imap://me%40x@imap.x/[Gmail]/All Mail' => '[Gmail]/All Mail',
-        "#{ALEX}/&ANoBDQ-ty" => 'Účty',
-        "#{ALEX}/R&-D" => 'R&D',
-        # Not modified UTF-7, so left alone.
-        "#{ALEX}/R&D-team" => 'R&D-team',
-        'mailbox://nobody@Local%20Folders/Unsent%20Messages' => 'Unsent Messages',
-        'mailbox://nobody@Local%20Folders/&ANoBDQ-ty' => '&ANoBDQ-ty',
-        # Not an escape, or not one of UTF-8, so left alone.
-        "#{ALEX}/Sale 50%" => 'Sale 50%',
-        "#{ALEX}/50% off%20now" => '50% off now',
-        "#{ALEX}/a%FFb" => 'a%FFb' }.each do |uri, path|
-        assert_equal path, described_class.path_of(uri), uri
-      end
-      assert_nil described_class.path_of(nil)
-    end
-  end
-
   describe 'thunderbird_mail_folders' do
     it 'lists every folder under its account, with the other names a search takes' do
       with_mailbox do |backend, profile|
-        result = Pikuri::Thunderbird::MailFolders.new(backend:, profile:).run({})
+        result = described_class.new(backend:, profile:).run({})
         assert_equal LISTING, result.content
         assert_equal 'Found 10 folders', result.summary
       end
@@ -115,7 +95,7 @@ describe Pikuri::Thunderbird::MailFolder do
 
     it 'says that the index is empty, not that every folder is' do
       with_mailbox(messages: []) do |backend, profile|
-        out = Pikuri::Thunderbird::MailFolders.new(backend:, profile:).run({}).to_s
+        out = described_class.new(backend:, profile:).run({}).to_s
         assert_match(/\AError: .*mail index is empty/, out)
       end
     end
@@ -124,7 +104,7 @@ describe Pikuri::Thunderbird::MailFolder do
       { { 7 => -1 } => 'Clients (also: Projects), not searched',
         { 6 => -1 } => 'Clients (also: Projects), 1 message' }.each do |changed, line|
         with_mailbox(rows: rows_with(changed)) do |backend, profile|
-          assert_includes described_class.all(backend:, profile:).map(&:to_s), line
+          assert_includes ThunderbirdDesktop::MailFolder.all(backend:, profile:).map { described_class.line(_1) }, line
         end
       end
     end
@@ -152,10 +132,10 @@ describe Pikuri::Thunderbird::MailFolder do
 
     it 'takes every name the listing prints' do
       with_mailbox do |backend, profile|
-        described_class.all(backend:, profile:).each do |folder|
-          printed = folder.to_s[/\A(.+), [^,]+\z/, 1]
+        ThunderbirdDesktop::MailFolder.all(backend:, profile:).each do |folder|
+          printed = described_class.line(folder)[/\A(.+), [^,]+\z/, 1]
           names = [printed[/\A(.+?)(?: \(also|\z)/, 1], *printed[/also: (.+)\)\z/, 1]&.split(', ')]
-          names.each { |name| assert folder.named?(name), "#{name} for #{folder}" }
+          names.each { |name| assert folder.named?(name), "#{name} for #{printed}" }
         end
       end
     end

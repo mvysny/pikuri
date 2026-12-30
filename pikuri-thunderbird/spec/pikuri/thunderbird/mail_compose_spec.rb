@@ -13,7 +13,7 @@ describe Pikuri::Thunderbird::MailCompose do
 
   # @return [Pikuri::Thunderbird::Handoff] the default, over a profile it never stages in
   def handoff(launcher)
-    Pikuri::Thunderbird::Handoff.new(profile: Pikuri::Thunderbird::Profile.new(dir: '/nonexistent', variant: :override),
+    Pikuri::Thunderbird::Handoff.new(profile: ThunderbirdDesktop::Profile.new(dir: '/nonexistent', variant: :override),
                                      launcher:)
   end
 
@@ -43,7 +43,7 @@ describe Pikuri::Thunderbird::MailCompose do
   end
 
   it 'Errors when the Thunderbird binary cannot be found (real launcher)' do
-    launcher = Pikuri::Thunderbird::Launcher.new(thunderbird_bin: '/nonexistent/thunderbird-xyz')
+    launcher = ThunderbirdDesktop::Launcher.new(thunderbird_bin: '/nonexistent/thunderbird-xyz')
     t = Pikuri::Thunderbird::MailCompose.new(handoff: handoff(launcher))
     assert_match(/not found/, t.run('to' => 'a@acme.com', 'body' => 'ok').to_s)
   end

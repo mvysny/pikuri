@@ -22,7 +22,7 @@ module Pikuri
       # @return [Hash{Symbol => String}] the roots pikuri probes. A profile in
       #   the +:xdg+ one must stop the build too: writing the demo's
       #   +~/.thunderbird+ would switch Thunderbird over to it.
-      ROOTS = Pikuri::Thunderbird::Profile.default_roots.freeze
+      ROOTS = ThunderbirdDesktop::Profile.default_roots.freeze
 
       # The profile's directory name.
       PROFILE_NAME = 'pikuri-demo'

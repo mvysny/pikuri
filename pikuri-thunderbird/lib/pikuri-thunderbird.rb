@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require 'pikuri-core'
+require 'thunderbird_desktop'
 
 # Entry file for the pikuri-thunderbird gem: local Thunderbird mail +
 # calendar search/read for a pikuri agent, home of the
 # +bin/pikuri-thunderbird+ no-egress demo. {Pikuri::Thunderbird::Extension}
 # is the one-call wiring; it reads Thunderbird's own on-disk profile
-# ({Pikuri::Thunderbird::Profile} discovers it) and never touches the
+# ({ThunderbirdDesktop::Profile} discovers it) and never touches the
 # network.
 #
 # The load-bearing posture: search + read are inbound-only, so an
@@ -68,6 +69,8 @@ module Pikuri
       private: false, untrusted: :none,
       egress_payload_review: :human_reviewed, egress_destination: :attacker_reachable
     ).freeze
+
+    ThunderbirdDesktop.logger = Pikuri.logger_for('Thunderbird')
 
     LOADER = Zeitwerk::Loader.new
     LOADER.tag = 'pikuri-thunderbird'

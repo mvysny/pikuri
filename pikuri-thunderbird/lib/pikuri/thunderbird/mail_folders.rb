@@ -4,7 +4,7 @@ module Pikuri
   module Thunderbird
     # The +thunderbird_mail_folders+ tool — lists the mailbox's folders by
     # account, each with the names +thunderbird_mail_search+'s +folder+ takes
-    # ({MailFolder}):
+    # ({ThunderbirdDesktop::MailFolder}):
     #
     #   alex@novak.example
     #     INBOX (also: Posteingang), 1204 messages
@@ -12,7 +12,7 @@ module Pikuri
     #
     # Inbound-only.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {Gloda}
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
     # backend it queries locks; see that class's +== Sharing+.
     class MailFolders < Pikuri::Tool
       # @return [String] opencode-shape description.
@@ -26,8 +26,8 @@ module Pikuri
         - A message kept in several folders counts in each, so the counts don't add up to the number of distinct messages.
       DESC
 
-      # @param backend [Gloda::Mail] the mail backend.
-      # @param profile [Profile] whose accounts own the folders.
+      # @param backend [ThunderbirdDesktop::Gloda::Mail] the mail backend.
+      # @param profile [ThunderbirdDesktop::Profile] whose accounts own the folders.
       # @return [MailFolders]
       def initialize(backend:, profile:)
         @backend = backend
@@ -46,13 +46,29 @@ module Pikuri
       #   or when its index holds no mail: it knows the folders before their
       #   mail, and "0 messages" would have the model report an empty mailbox.
       def self.run_list(backend:, profile:)
-        folders = MailFolder.all(backend:, profile:)
-        return Pikuri::Tool::Result.error(Gloda::EMPTY) if folders.sum(&:messages).zero?
+        folders = ThunderbirdDesktop::MailFolder.all(backend:, profile:)
+        return Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX) if folders.sum(&:messages).zero?
 
-        Pikuri::Tool::Result.new(content: MailFolder.listing(folders),
+        Pikuri::Tool::Result.new(content: listing(folders),
                                  summary: "Found #{Pikuri::Tool.pluralize(folders.size, 'folder')}")
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
+      end
+
+      # The folders grouped under their accounts, each with every name a search
+      # takes; also quoted back for a name no folder has.
+      #
+      # @param folders [Array<ThunderbirdDesktop::MailFolder>]
+      # @return [String]
+      def self.listing(folders)
+        folders.group_by(&:account).map { |account, own| [account, *own.map { "  #{line(_1)}" }].join("\n") }.join("\n")
+      end
+
+      # @param folder [ThunderbirdDesktop::MailFolder]
+      # @return [String] e.g. +"INBOX (also: Posteingang), 1204 messages"+.
+      def self.line(folder)
+        names = folder.also.empty? ? folder.path : "#{folder.path} (also: #{folder.also.join(', ')})"
+        "#{names}, #{folder.searched ? Pikuri::Tool.pluralize(folder.messages, 'message') : 'not searched'}"
       end
     end
   end

@@ -21,10 +21,10 @@ module Pikuri
     # into it: +"2.1"+ is forward 2's first attachment, +"2.1.1"+ one level
     # further when that is a forward too.
     #
-    # Both tools number Gloda's +attachmentInfos+ list ({Gloda::Attachment}), so
+    # Both tools number Gloda's +attachmentInfos+ list ({ThunderbirdDesktop::Gloda::Attachment}), so
     # the first number means the same thing in each; past it, {ForwardedMail}
     # numbers the list it shows. The bytes come from the offline
-    # mbox ({MessageStore}); the +mail+ gem walks to the attachment's MIME part
+    # mbox ({ThunderbirdDesktop::MessageStore}); the +mail+ gem walks to the attachment's MIME part
     # number and undoes its transfer encoding; the {Pikuri::Extractor} registry
     # turns it into text, so which formats read depends on what the host
     # registered (pikuri-pdf, pikuri-workshop's office extractors; an HTML attachment renders
@@ -37,7 +37,7 @@ module Pikuri
     # same legs as +thunderbird_mail_read+: an attachment is untrusted the same
     # way a body is.
     #
-    # Sharing: +P_shared_locked+ — the {Gloda} backend locks; {MessageStore} is
+    # Sharing: +P_shared_locked+ — the {ThunderbirdDesktop::Gloda} backend locks; {ThunderbirdDesktop::MessageStore} is
     # stateless.
     class MailAttachmentRead < Pikuri::Tool
       # @return [Integer] default +limit+, the shared page default.
@@ -65,8 +65,8 @@ module Pikuri
         - Encrypted attachments can't be read here.
       DESC
 
-      # @param backend [Gloda::Mail] the attachment list and folder copies.
-      # @param store [MessageStore] the raw message bytes.
+      # @param backend [ThunderbirdDesktop::Gloda::Mail] the attachment list and folder copies.
+      # @param store [ThunderbirdDesktop::MessageStore] the raw message bytes.
       # @return [MailAttachmentRead]
       def initialize(backend:, store:)
         super(
@@ -88,8 +88,8 @@ module Pikuri
         )
       end
 
-      # @param backend [Gloda::Mail]
-      # @param store [MessageStore]
+      # @param backend [ThunderbirdDesktop::Gloda::Mail]
+      # @param store [ThunderbirdDesktop::MessageStore]
       # @param message_id [String] the search handle.
       # @param attachment [String] the handle: +"3"+, or +"3.1"+ inside
       #   forward 3. A trailing dot, as the listing prints it, is forgiven.
@@ -134,13 +134,13 @@ module Pikuri
         bytes, type = ForwardedMail.render(bytes, handle: found.handle), 'text/plain' if type == 'message/rfc822'
         page = extract(bytes, type, offset:, limit:)
         Pikuri::Tool::Result.page(page, name: 'attachment')
-      rescue Unreadable, MessageStore::Error => e
+      rescue Unreadable, ThunderbirdDesktop::MessageStore::Error => e
         Pikuri::Tool::Result.error(e.message)
       rescue Pikuri::Extractor::Unsupported
         Pikuri::Tool::Result.error("unsupported format #{mime || found.content_type}, can't extract text on this host.")
       rescue Pikuri::Extractor::Error => e
         Pikuri::Tool::Result.error(e.message)
-      rescue DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -166,7 +166,7 @@ module Pikuri
           raise Unreadable, "attachment #{handle} is not a forwarded email, so it has no attachment #{handle}.#{number}."
         end
 
-        list = ForwardedMail.attachments(bytes)
+        list = ThunderbirdDesktop::ForwardedMail.parse(bytes).attachments
         raise Unreadable, "attachment #{handle} is a forwarded email with no attachments." if list.empty?
 
         att = list[number - 1] if number.between?(1, list.size)
@@ -240,13 +240,13 @@ module Pikuri
       end
       private_class_method :image_result
 
-      # @param store [MessageStore]
-      # @param rec [Hash] the {Gloda::Mail#read} record.
-      # @param att [Gloda::Attachment]
+      # @param store [ThunderbirdDesktop::MessageStore]
+      # @param rec [Hash] the {ThunderbirdDesktop::Gloda::Mail#read} record.
+      # @param att [ThunderbirdDesktop::Gloda::Attachment]
       # @return [String] the decoded bytes (UTF-8 for a text part, binary
       #   otherwise).
       # @raise [Unreadable] when there are none to read.
-      # @raise [MessageStore::Error] when the store can't be read.
+      # @raise [ThunderbirdDesktop::MessageStore::Error] when the store can't be read.
       def self.attachment_bytes(store, rec, att)
         if rec[:message_id].start_with?('gloda:')
           raise Unreadable, "this message has no Message-ID header, so its stored copy can't be found; " \

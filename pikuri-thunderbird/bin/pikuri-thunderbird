@@ -95,8 +95,8 @@ tb_ext = Pikuri::Thunderbird::Extension.new(
 begin
   # The extension wires what it finds and lets the agent start without the
   # rest; this program is about nothing else, so no profile ends it here.
-  unless Pikuri::Thunderbird::Profile.discover(profile_dir: profile_dir)
-    warn "No Thunderbird profile found. Looked in #{Pikuri::Thunderbird::Profile.survey}"
+  unless ThunderbirdDesktop::Profile.discover(profile_dir: profile_dir)
+    warn "No Thunderbird profile found. Looked in #{ThunderbirdDesktop::Profile.survey}"
     warn 'Start Thunderbird once and set up your mail account, or pass --profile-dir.'
     exit 1
   end
@@ -118,7 +118,7 @@ begin
     # (compose a message, create a calendar event).
     c.add_extension tb_ext
   end
-rescue Pikuri::Thunderbird::Profile::DiscoveryError => e
+rescue ThunderbirdDesktop::Profile::DiscoveryError => e
   warn "Thunderbird profile problem: #{e.message}"
   exit 1
 end
@@ -135,7 +135,7 @@ begin
   unless tb_ext.mail_wired?
     puts
     puts "MAIL IS OFF: Thunderbird has no mail index, or its search is off. To turn it on, in Thunderbird:"
-    puts "#{Pikuri::Thunderbird::Profile::INDEXING_SETTING} (\"Enable Global Search and Indexer\" in an older one)."
+    puts "#{ThunderbirdDesktop::Profile::INDEXING_SETTING} (\"Enable Global Search and Indexer\" in an older one)."
   end
 
   run_turn(agent, ARGV.join(' ')) unless ARGV.empty?

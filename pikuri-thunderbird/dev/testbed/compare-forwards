@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Dev tooling, for whoever develops pikuri. Checks that a forwarded mail's
-# attachment list (Pikuri::Thunderbird::ForwardedMail) matches what Gloda
+# attachment list (ThunderbirdDesktop::ForwardedMail) matches what Gloda
 # lists for the same mail at top level, on the built testbed
 # (pikuri-thunderbird/dev/testbed/build first):
 #
@@ -49,7 +49,7 @@ messages.select(&:multipart?).each do |outer|
     expected = gloda_names.(original)
     next puts("skip #{outer.message_id}: #{original} is not indexed top-level") unless expected
 
-    ours = Pikuri::Thunderbird::ForwardedMail.attachments(bytes).map(&:name)
+    ours = ThunderbirdDesktop::ForwardedMail.parse(bytes).attachments.map(&:name)
     if ours == expected
       puts "OK   #{outer.message_id}: #{ours.inspect}"
     else

@@ -49,11 +49,11 @@ describe 'pikuri-thunderbird tools' do
     Pikuri.log_io = previous
   end
 
-  def gloda(dir) = Pikuri::Thunderbird::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'gc'))
-  def mail(g) = Pikuri::Thunderbird::Gloda::Mail.new(gloda: g)
-  def profile(dir) = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
+  def gloda(dir) = ThunderbirdDesktop::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'gc'))
+  def mail(g) = ThunderbirdDesktop::Gloda::Mail.new(gloda: g)
+  def profile(dir) = ThunderbirdDesktop::Profile.new(dir: dir, variant: :override)
   def calendar(dir, dbs = nil)
-    Pikuri::Thunderbird::Calendar.new(calendar_dbs: dbs || [make_calendar(dir)], cache_dir: File.join(dir, 'cc'))
+    ThunderbirdDesktop::Calendar.new(calendar_dbs: dbs || [make_calendar(dir)], cache_dir: File.join(dir, 'cc'))
   end
 
   describe 'thunderbird_mail_search' do
@@ -205,7 +205,7 @@ describe 'pikuri-thunderbird tools' do
           INSERT INTO messages VALUES (2,1,#{Time.utc(2026, 3, 2).to_i * 1_000_000},'<m2@x>',0);
         SQL
         db.close
-        g = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
+        g = ThunderbirdDesktop::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
         tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
 
         capped = tool.run('query' => 'invoice', 'limit' => 1).to_s
@@ -253,7 +253,7 @@ describe 'pikuri-thunderbird tools' do
         g = gloda(dir)
         File.write(File.join(dir, 'global-messages-db.sqlite-journal'), '')
         out = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)).run('query' => 'invoice').to_s
-        assert_equal "Error: #{Pikuri::Thunderbird::DatabaseSnapshot::BUSY}", out
+        assert_equal "Error: #{ThunderbirdDesktop::DatabaseSnapshot::BUSY}", out
         g.close
       end
     end
@@ -309,7 +309,7 @@ describe 'pikuri-thunderbird tools' do
         db.execute("INSERT INTO messagesText_content VALUES (2,?,'Rules','','a@x','me@x')", ['x' * (20 * 1024)])
         db.execute("INSERT INTO messages VALUES (2,1,0,'<rules@x>',0,'{}')")
         db.close
-        g = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
+        g = ThunderbirdDesktop::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
         tool = Pikuri::Thunderbird::MailRead.new(backend: mail(g))
 
         assert tool.run('message_id' => '<rules@x>').to_s.end_with?("x\n\n#{Pikuri::Thunderbird::MailRead::CUT_NOTE}")
@@ -326,7 +326,7 @@ describe 'pikuri-thunderbird tools' do
         db.execute("INSERT INTO messagesText_content VALUES (2,?,'Pitkä','','a@x','me@x')", ["a#{'ä' * 30_000}"])
         db.execute("INSERT INTO messages VALUES (2,1,0,'<long@x>',0,'{}')")
         db.close
-        g = Pikuri::Thunderbird::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
+        g = ThunderbirdDesktop::Gloda.new(gloda_path: path, cache_dir: File.join(dir, 'gc'))
 
         out = Pikuri::Thunderbird::MailRead.new(backend: mail(g)).run('message_id' => '<long@x>').to_s
 
@@ -386,7 +386,7 @@ describe 'pikuri-thunderbird tools' do
           INSERT INTO cal_events VALUES ('c','e2','Daily standup',#{s2},#{s2 + 1_800_000_000},'UTC','UTC',0,'CONFIRMED',NULL);
         SQL
         db.close
-        c = Pikuri::Thunderbird::Calendar.new(calendar_dbs: [path], cache_dir: File.join(dir, 'cc'))
+        c = ThunderbirdDesktop::Calendar.new(calendar_dbs: [path], cache_dir: File.join(dir, 'cc'))
         tool = Pikuri::Thunderbird::CalendarSearch.new(backend: c)
 
         capped = tool.run('query' => 'standup', 'limit' => 1).to_s
