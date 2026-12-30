@@ -171,13 +171,13 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
-    it "says a body may be cut off once it reaches Gloda's 20 KB per part, and only then" do
+    it "says a body may be cut off once it reaches Gloda's 20,000 characters per part, and only then" do
       assert read_body('x' * (20 * 1024)).end_with?("x\n\n#{Pikuri::Thunderbird::MailRead::CUT_NOTE}")
       refute_includes read_body('x' * 1024), 'may continue past this point'
     end
 
     it 'truncates a long body on a character boundary, so the result stays valid UTF-8' do
-      # Only a mail of several long parts gets there, as Gloda cuts each at 20 KB. 'a'
+      # Only a mail of several long parts gets there, as Gloda cuts each at some 20,000 characters. 'a'
       # first puts every 2-byte 'ä' on an odd offset: a byte cut at 40 KB tears one.
       message = ThunderbirdDesktop::Mailbox::Message.new(
         id: 'long@x', date: nil, from: 'a@x', to: 'me@x', subject: 'Pitkä', folder: 'INBOX', folder_uris: [],

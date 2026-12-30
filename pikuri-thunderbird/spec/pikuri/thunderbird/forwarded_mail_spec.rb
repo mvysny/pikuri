@@ -44,4 +44,22 @@ describe Pikuri::Thunderbird::ForwardedMail do
     assert_includes out, "your statement\n\nDo not reply."
     refute_includes out, 'account summary'
   end
+
+  it 'shows a text without a Content-Type as it is, not as HTML' do
+    out = described_class.render("Subject: Hi\r\n\r\nHello <b> & *stars*\r\n", handle: '3')
+    assert out.end_with?("\n\nHello <b> & *stars*"), out
+  end
+
+  it 'reads a subject that has an encoded word beside raw Latin-1' do
+    out = described_class.render("Subject: =?UTF-8?Q?Fakt=C3=BAra?= za \xE8aj\r\n\r\nHi\r\n".b, handle: '3')
+    assert_includes out, "Subject: Faktúra za \uFFFDaj\n"
+  end
+
+  it 'shows a Date that is none as "?", and none for a mail without one' do
+    ['rubbish', 'Mon, 99 Foo 2026 25:61:00 +0200', "J\xF6rg", '=?internal?Q?Hi?=', "=?UTF-8?Q?=C3=BA?= \xE8"].each do |date|
+      out = described_class.render("Subject: Hi\r\nDate: #{date}\r\n\r\nHi\r\n".b, handle: '3')
+      assert_includes out, "Subject: Hi\nDate: ?\n"
+    end
+    refute_includes described_class.render("Subject: Hi\r\n\r\nHi\r\n", handle: '3'), 'Date:'
+  end
 end

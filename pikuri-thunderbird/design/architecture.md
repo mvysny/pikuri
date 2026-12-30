@@ -305,7 +305,7 @@ them:
 - **Trash is named, spam isn't advised.** A search says whose Trash it didn't cover, and how to include
   it. Thunderbird doesn't say which folder is the spam one, so that advice is worded for the model to
   tell.
-- **A body cut at Gloda's 20 KB ends with a note** to open it in Thunderbird. It isn't completed from the
+- **A body cut at Gloda's 20,000 characters ends with a note** to open it in Thunderbird. It isn't completed from the
   mbox: a mail that long is rare, and it would cost a store scan per read.
 - **The calendar tools register even with nothing cached**, and every search names the calendars it couldn't
   see, and how to include them.

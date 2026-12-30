@@ -18,13 +18,13 @@ module Pikuri
     # it queries is safe to share.
     class MailRead < Pikuri::Tool
       # @return [Integer] hard cap on the body bytes returned. Thunderbird's
-      #   index keeps some 20 KB of each body part, but the parts of a message
+      #   index keeps some 20,000 characters of each body part, but the parts of a message
       #   carrying forwards add up.
       MAX_BODY = 40 * 1024
 
       # @return [String] ends a body that is {ThunderbirdDesktop::Mailbox::Message#cut?}.
       CUT_NOTE = "[The message may continue past this point: Thunderbird's search index keeps only about " \
-                 'the first 20 KB of its text. Ask the user to open it in Thunderbird for the rest.]'
+                 'the first 20,000 characters of its text. Ask the user to open it in Thunderbird for the rest.]'
 
       # @return [String] stands in for the body and the attachment list of a
       #   message Thunderbird keeps only the headers of (an IMAP account or

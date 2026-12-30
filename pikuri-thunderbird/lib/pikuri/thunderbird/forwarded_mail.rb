@@ -29,8 +29,8 @@ module Pikuri
         mail = forward.mail
         attachments = forward.attachments
 
-        headers = [['Subject', mail.subject], ['From', field(mail, :from)], ['To', field(mail, :to)],
-                   ['Cc', field(mail, :cc)], ['Date', mail.date && DateHelpers.short_datetime(mail.date.to_time)]]
+        headers = [['Subject', forward.subject], ['From', field(mail, :from)], ['To', field(mail, :to)],
+                   ['Cc', field(mail, :cc)], ['Date', date(mail)]]
         lines = headers.filter_map { |name, value| "#{name}: #{clean(value)}" if value && !value.to_s.empty? }
         lines << (attachments.empty? ? 'Attachments: (none)' : "Attachments:\n#{listing(attachments, handle)}")
         "#{lines.join("\n")}\n\n#{body(forward.body_parts)}"
@@ -50,14 +50,14 @@ module Pikuri
         attachments.each_with_index.map { |a, i| "  #{handle}.#{i + 1}. #{describe(a)}" }.join("\n")
       end
 
-      # Every plain-text leaf, or the first HTML one when there is none. HTML
+      # Every plain-text leaf, one without a type included, or the first HTML one when there is none. HTML
       # renders through the {Pikuri::Extractor} registry: Markdown when
       # pikuri-web is loaded, raw markup otherwise.
       #
       # @param parts [Array<Mail::Part>] the body-text leaves, in order.
       # @return [String]
       def self.body(parts)
-        plain = parts.select { _1.mime_type == 'text/plain' }
+        plain = parts.reject { _1.mime_type == 'text/html' }
         return plain.map { _1.decoded.strip }.join("\n\n") unless plain.empty?
 
         html = parts.first or return '(no text body)'
@@ -82,6 +82,18 @@ module Pikuri
         mail[name]&.decoded
       end
       private_class_method :field
+
+      # @param mail [Mail::Message]
+      # @return [String, nil] +"2026-11-09 22:14"+, +"?"+ for one that is no date, or +nil+ when absent.
+      def self.date(mail)
+        return unless mail[:date]
+
+        date = mail.date # a String when it can't be parsed
+        DateHelpers.short_datetime(date.is_a?(DateTime) ? date.to_time : nil)
+      rescue EncodingError, TypeError # an encoded word there that the mail gem can't decode
+        DateHelpers.short_datetime(nil)
+      end
+      private_class_method :date
 
       # Sender-authored text on one line: a newline in a name would forge a
       # header line.
