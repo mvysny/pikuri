@@ -72,6 +72,14 @@ describe Pikuri::Thunderbird::Accounts do
     end
   end
 
+  it 'knows the folder an identity files its sent mail in, however its URI is escaped' do
+    accounts(%(#{prefs}user_pref("mail.identity.id1.fcc_folder", "imap://alex%40novak.example@imap.example.com/Sent%20Mail");\n)) do |a|
+      assert a.sent?('imap://alex%40novak.example@imap.example.com/Sent Mail')
+      refute a.sent?(work)
+      refute a.sent?('imap://alex.novak%40kotiposti.example@imap.example.com/Sent Mail')
+    end
+  end
+
   it 'reads a value carrying a raw tab, which Mozilla writes unescaped' do
     accounts("#{prefs}user_pref(\"mail.identity.id2.fullName\", \"Alex\tNovak\");\n") do |a|
       assert_equal "Alex\tNovak", a.identities[1].name

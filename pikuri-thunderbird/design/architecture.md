@@ -31,7 +31,7 @@ Email is the textbook lethal trifecta. The three legs:
 3. **Egress** — the ability to send data out.
 
 **The default surface removes leg 3 entirely.** The tools
-`thunderbird_mail_search`, `thunderbird_mail_read`,
+`thunderbird_mail_search`, `thunderbird_mail_folders`, `thunderbird_mail_read`,
 `thunderbird_mail_attachment_read`, `thunderbird_contact_search`,
 `thunderbird_calendar_search`, and `thunderbird_calendar_read` are all
 inbound-only, and they are all `Extension`
@@ -40,7 +40,7 @@ and 2 but no way to send anything anywhere, so a prompt injection buried in a
 message body has no exfiltration channel. That is the "trifecta broken by
 construction" posture `pikuri-briefing --with-mail` demos.
 
-A host can also take *fewer* than six: `Extension.new(surfaces: %i[mail])`
+A host can also take *fewer* than seven: `Extension.new(surfaces: %i[mail])`
 wires the mailbox and neither the address book nor the calendar. That changes
 nothing about legs 1 and 2 — mail search alone carries both, and presence is a
 union — so the trifecta map prints the same advisory and the same leg count
@@ -394,7 +394,25 @@ off ({Pikuri::Thunderbird::Profile#gloda_setting}). Tables that matter:
   alone). A search names the Trash folders still at `-1`
   ({Pikuri::Thunderbird::UnsearchedTrash}), matching Gloda's row to the
   account's `trash_folder_name` in `prefs.js`. In such a folder Gloda still skips a message whose `junkscore`
-  is 100.
+  is 100, so pikuri never advises including a spam folder. Nothing in `folderLocations` says which folder
+  that is (`getDefaultIndexingPriority` goes by a folder flag), hence the advice is worded for the model to tell.
+- **Two rows with one `folderURI`: the newer one counts.** A rename can leave them, and Thunderbird
+  loads the rows by id, the last winning (`_getAllFolderMappings`), so only that row's
+  `indexingPriority` follows the user's setting. Until the restart after the rename it can be the older
+  one (`renameFolder`), which the index can't tell. From the source of 162, not tried.
+- **A Sent folder out of the index is at `-1` like any other**, not `60`; an identity's `fcc_folder` in
+  `prefs.js` still names it ({Pikuri::Thunderbird::Accounts#sent?}).
+- **Never trust `folderLocations.name`.** It is the folder's `localizedName` on the day it was first
+  indexed (`_mapFolder`, `GlodaDatastore.sys.mjs`), and no statement ever updates it. Seen on
+  Thunderbird 162.0-1.fc45 in German, syncing two accounts from a local dovecot (2026-12-30):
+  `…/INBOX` is `Posteingang`, and still is after switching to English; a folder renamed from
+  `Projects` to `Clients` keeps its old mail under the old name, beside a second row with the new
+  one and the same URI; `Sent`, which the window calls `Gesendet`, is `Sent`, and `ÚČty` is the raw
+  `&ANoBDA-ty`, both probably indexed before Thunderbird had worked out their names. `folderURI` was right
+  every time, and `indexingPriority` 60 marked the Sent folder under both its English and its German
+  server name. So {Pikuri::Thunderbird::MailFolder} names a folder by its URI, where an IMAP inbox
+  is `INBOX` in any language, and takes Gloda's name only as one more it answers to. See
+  `D_mail_folder_names`.
 - **`contacts` / `identities` / `contactAttributes`** — the email↔name
   correspondence graph. `contacts` is **dead for resolution** — `frecency` /
   `popularity` are 0 for every row and `name` is unreliable (often a bare

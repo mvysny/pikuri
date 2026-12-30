@@ -61,17 +61,19 @@ module Pikuri
         # @param subject [String, nil] substring match on the subject.
         # @param after [Time, nil] only messages on/after this instant.
         # @param before [Time, nil] only messages on/before this instant.
-        # @param folder [String, nil] exact Gloda folder name.
+        # @param folder_uris [Array<String>, nil] only messages in one of these
+        #   +folderURI+s; {MailFolder} turns a name into them.
         # @return [Array<Hash>] +[{message_id:, date: Time, from:, to:,
-        #   subject:, folder:, snippet:}, …]+, best first, deduped.
+        #   subject:, folder:, snippet:}, …]+, best first, deduped; +folder:+ is
+        #   {MailFolder.path_of} its URI.
         def search(query:, limit:, from: nil, to: nil, subject: nil,
-                   after: nil, before: nil, folder: nil)
+                   after: nil, before: nil, folder_uris: nil)
           fetch = [limit * OVERFETCH, MIN_FETCH].max
           rows = @gloda.with_fresh_db do |db|
             if query.to_s.strip.empty?
-              filter_only(db, from:, to:, subject:, after:, before:, folder:, fetch:)
+              filter_only(db, from:, to:, subject:, after:, before:, folder_uris:, fetch:)
             else
-              fts_search(db, query:, from:, to:, subject:, after:, before:, folder:, fetch:)
+              fts_search(db, query:, from:, to:, subject:, after:, before:, folder_uris:, fetch:)
             end
           end
           dedup(rows).first(limit)
@@ -105,7 +107,7 @@ module Pikuri
             row = db.execute(<<~SQL, [bind]).first
               SELECT m.id, m.headerMessageID, m.date,
                      c.c0body, c.c1subject, c.c3author, c.c4recipients,
-                     fl.name, fl.folderURI, m.jsonAttributes, c.c2attachmentNames IS NOT NULL
+                     fl.folderURI, m.jsonAttributes, c.c2attachmentNames IS NOT NULL
               FROM messages m
               JOIN messagesText_content c ON c.docid = m.id
               LEFT JOIN folderLocations fl ON fl.id = m.folderID
@@ -133,12 +135,12 @@ module Pikuri
           end
           return nil unless row
 
-          id, header_msgid, date_us, body, subj, author, recipients, folder, folder_uri, json, downloaded = row
+          id, header_msgid, date_us, body, subj, author, recipients, folder_uri, json, downloaded = row
           {
             message_id: header_msgid && !header_msgid.empty? ? header_msgid : "gloda:#{id}",
             date: to_time(date_us), from: Gloda.strip_undefined(author),
             to: Gloda.strip_undefined(recipients), subject: subj,
-            folder: folder, folder_uris: [folder_uri, *uris].compact.uniq,
+            folder: MailFolder.path_of(folder_uri), folder_uris: [folder_uri, *uris].compact.uniq,
             attachments: attachments(json, attr_id), body: body.to_s, downloaded: downloaded == 1
           }
         end
@@ -152,6 +154,23 @@ module Pikuri
           @gloda.with_fresh_db do |db|
             db.execute('SELECT folderURI FROM folderLocations WHERE indexingPriority = ? ORDER BY id',
                        [NEVER_INDEXED]).flatten
+          end
+        end
+
+        # Gloda's folders as it stores them; {MailFolder.all} makes sense of them.
+        #
+        # @return [Array<Hash>] +[{uri:, name:, priority:, messages:}, …]+, in
+        #   the order they were first indexed: +priority:+ is
+        #   +indexingPriority+, +messages:+ how many a search can return.
+        def folders
+          @gloda.with_fresh_db do |db|
+            db.execute(<<~SQL).map { |uri, name, priority, messages| { uri:, name:, priority:, messages: } }
+              SELECT fl.folderURI, fl.name, fl.indexingPriority, count(c.docid)
+              FROM folderLocations fl
+              LEFT JOIN messages m ON m.folderID = fl.id AND m.deleted = 0
+              LEFT JOIN messagesText_content c ON c.docid = m.id
+              GROUP BY fl.id ORDER BY fl.id
+            SQL
           end
         end
 
@@ -189,13 +208,13 @@ module Pikuri
         end
 
         # @return [Array<Array>] raw result rows (see {#row_to_hit} for shape).
-        def fts_search(db, query:, from:, to:, subject:, after:, before:, folder:, fetch:)
+        def fts_search(db, query:, from:, to:, subject:, after:, before:, folder_uris:, fetch:)
           clauses = ['fts MATCH ?', 'm.deleted = 0']
           binds = [match_expr(query)]
-          append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder:)
+          append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder_uris:)
           db.execute(<<~SQL, binds + [fetch])
             SELECT m.headerMessageID, m.id, m.date, c.c1subject, c.c3author, c.c4recipients,
-                   fl.name, snippet(fts, 0, '', '', ' … ', 12), c.c2attachmentNames IS NOT NULL
+                   fl.folderURI, snippet(fts, 0, '', '', ' … ', 12), c.c2attachmentNames IS NOT NULL
             FROM fts
             JOIN messages m ON m.id = fts.rowid
             JOIN messagesText_content c ON c.docid = fts.rowid
@@ -207,13 +226,13 @@ module Pikuri
         end
 
         # @return [Array<Array>] raw result rows, date-ordered.
-        def filter_only(db, from:, to:, subject:, after:, before:, folder:, fetch:)
+        def filter_only(db, from:, to:, subject:, after:, before:, folder_uris:, fetch:)
           clauses = ['m.deleted = 0']
           binds = []
-          append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder:)
+          append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder_uris:)
           db.execute(<<~SQL, binds + [fetch])
             SELECT m.headerMessageID, m.id, m.date, c.c1subject, c.c3author, c.c4recipients,
-                   fl.name, substr(c.c0body, 1, 180), c.c2attachmentNames IS NOT NULL
+                   fl.folderURI, substr(c.c0body, 1, 180), c.c2attachmentNames IS NOT NULL
             FROM messages m
             JOIN messagesText_content c ON c.docid = m.id
             LEFT JOIN folderLocations fl ON fl.id = m.folderID
@@ -226,7 +245,7 @@ module Pikuri
         # Append the shared structured predicates (mutates +clauses+/+binds+).
         #
         # @return [void]
-        def append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder:)
+        def append_filters(clauses, binds, from:, to:, subject:, after:, before:, folder_uris:)
           add_like(clauses, binds, 'c.c3author', from)
           add_like(clauses, binds, 'c.c4recipients', to)
           add_like(clauses, binds, 'c.c1subject', subject)
@@ -238,9 +257,9 @@ module Pikuri
             clauses << 'm.date <= ?'
             binds << to_prtime(before)
           end
-          if folder && !folder.empty?
-            clauses << 'fl.name = ?'
-            binds << folder
+          if folder_uris
+            clauses << "fl.folderURI IN (#{(['?'] * folder_uris.size).join(', ')})"
+            binds.concat(folder_uris)
           end
         end
 
@@ -281,14 +300,15 @@ module Pikuri
         end
 
         # @param row [Array] +[headerMessageID, id, date_us, subject, author,
-        #   recipients, folder, snippet, downloaded]+
+        #   recipients, folder_uri, snippet, downloaded]+
         # @return [Hash]
         def row_to_hit(row)
-          header_msgid, id, date_us, subject, author, recipients, folder, snippet, = row
+          header_msgid, id, date_us, subject, author, recipients, folder_uri, snippet, = row
           {
             message_id: header_msgid && !header_msgid.empty? ? header_msgid : "gloda:#{id}",
             date: to_time(date_us), from: Gloda.strip_undefined(author),
-            to: Gloda.strip_undefined(recipients), subject: subject, folder: folder, snippet: snippet.to_s.strip
+            to: Gloda.strip_undefined(recipients), subject: subject,
+            folder: MailFolder.path_of(folder_uri), snippet: snippet.to_s.strip
           }
         end
 

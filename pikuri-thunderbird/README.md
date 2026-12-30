@@ -5,7 +5,7 @@ agent — reading Thunderbird's own on-disk profile, never touching the
 network. Part of the [pikuri](https://github.com/mvysny/pikuri) family.
 
 The default surface is read-only and egress-free: the inbound tools
-(`thunderbird_mail_search` / `thunderbird_mail_read` /
+(`thunderbird_mail_search` / `thunderbird_mail_folders` / `thunderbird_mail_read` /
 `thunderbird_mail_attachment_read` / `thunderbird_contact_search` /
 `thunderbird_calendar_search` / `thunderbird_calendar_read`). The attachment
 reader opens a PDF or text attachment from the mail Thunderbird keeps on your

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'json'
-require 'uri'
 
 module Pikuri
   module Thunderbird
@@ -26,8 +25,9 @@ module Pikuri
     # A folder is matched to its server by +[scheme, userName, hostname]+,
     # the scheme +imap+ for IMAP and +mailbox+ for local stores. Gloda's
     # folder URIs are not valid RFC 3986 (raw +[Gmail]+ brackets and spaces),
-    # so they are split by regex. Each server sits under +serverN+, and
-    # +mail.account.accountN.server+ names the account that owns it.
+    # so they are split by regex and decoded by {.decode_uri}. Each server
+    # sits under +serverN+, and +mail.account.accountN.server+ names the
+    # account that owns it.
     #
     # Immutable.
     class Accounts
@@ -66,6 +66,21 @@ module Pikuri
       end
       private_class_method :pref_value
 
+      # Decodes the +%XX+ of a folder URI and keeps any other +%+, which a
+      # folder's name may hold.
+      #
+      #   decode_uri('Local%20Folders/Sale 50%')  # => "Local Folders/Sale 50%"
+      #
+      # @param text [String] a folder URI, or a part of one.
+      # @return [String] valid UTF-8: escapes that decode to anything else stay
+      #   as they are.
+      def self.decode_uri(text)
+        text.gsub(/(?:%\h\h)+/) do |raw|
+          decoded = [raw.delete('%')].pack('H*').force_encoding(Encoding::UTF_8)
+          decoded.valid_encoding? ? decoded : raw
+        end
+      end
+
       # @param servers [Hash{String => Hash{String => Object}}] +serverN+ → its prefs.
       # @param accounts [Hash{String => Hash{String => Object}}] +accountN+ → its prefs.
       # @param identities [Hash{String => Hash{String => Object}}] +idN+ → its prefs.
@@ -94,8 +109,17 @@ module Pikuri
       # @return [Boolean] +false+ for a folder no account owns.
       def trash?(folder_uri)
         server = server_for(folder_uri) or return false
-        path = URI.decode_uri_component(folder_uri[%r{\A\w+://[^/]+/(.+)\z}, 1].to_s)
+        path = Accounts.decode_uri(folder_uri[%r{\A\w+://[^/]+/(.+)\z}, 1].to_s)
         path == (server['trash_folder_name'] || 'Trash')
+      end
+
+      # Whether the user's own mail is filed in this folder once sent.
+      #
+      # @param folder_uri [String] a Gloda +folderURI+.
+      # @return [Boolean]
+      def sent?(folder_uri)
+        uri = Accounts.decode_uri(folder_uri)
+        @identities.each_value.any? { _1['fcc_folder'] && Accounts.decode_uri(_1['fcc_folder']) == uri }
       end
 
       # @return [Array<Identity>] every account's identities.
@@ -121,7 +145,7 @@ module Pikuri
       # @return [String, nil] the +serverN+ owning +folder_uri+.
       def server_key(folder_uri)
         m = folder_uri.to_s.match(%r{\A(\w+)://([^@/]+)@([^/]+)/}) or return nil
-        scheme, user, host = m.captures.map { URI.decode_uri_component(_1) }
+        scheme, user, host = m.captures.map { Accounts.decode_uri(_1) }
         @servers.each_key.find do |key|
           s = @servers[key]
           [s['type'] == 'imap' ? 'imap' : 'mailbox', s['userName'], s['hostname']] == [scheme, user, host]

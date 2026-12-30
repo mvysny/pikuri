@@ -36,6 +36,9 @@ march on.
 - Fix the mail tools searching a frozen index on Fedora, where Thunderbird's search is off by default and `prefs.js` doesn't say so: `Pikuri::Thunderbird::Profile#gloda_setting` (`:on`, `:off` or `:unknown`) now reads the default from Thunderbird's own folder and `/etc/thunderbird`.
 - Fix `thunderbird_mail_search` and `thunderbird_contact_search` answering that nothing was found from an empty index: it is now an error that names the Thunderbird setting to check.
 - Fix `bin/pikuri-thunderbird` starting without a Thunderbird profile: it now exits with an error, and says `MAIL IS OFF` when only the mail index is missing or switched off.
+- Add `thunderbird_mail_folders` (`Pikuri::Thunderbird::MailFolders`), wired with the mail tools: it lists the mail folders by account, each with its message count and every name `thunderbird_mail_search` takes for it.
+- Fix `thunderbird_mail_search` finding nothing in `INBOX` when Thunderbird calls it `Inbox` or `Posteingang`: `folder` now takes a path, its last part, `inbox` / `sent` / `trash` or the local name, in any case, and an unknown or unindexed folder is an error (`D_mail_folder_names`).
+- **Breaking:** `Pikuri::Thunderbird::Gloda::Mail#search` takes `folder_uris:` instead of `folder:`, and its hits and `#read` give the folder's path on the server (`[Gmail]/All Mail`) rather than Gloda's name for it. Get the URIs of a name from `Pikuri::Thunderbird::MailFolder.all`.
 
 ## [0.2.0] - 2026-11-22
 

@@ -45,9 +45,11 @@ RSpec.describe 'Thunderbird trifecta legs' do
   end
 
   describe 'the tools' do
-    it 'tags the six inbound tools identically' do
+    it 'tags the seven inbound tools identically' do
       assert_equal Pikuri::Thunderbird::INBOUND_LEGS,
                    Pikuri::Thunderbird::MailSearch.new(backend: nil, profile: nil).trifecta_legs
+      assert_equal Pikuri::Thunderbird::INBOUND_LEGS,
+                   Pikuri::Thunderbird::MailFolders.new(backend: nil, profile: nil).trifecta_legs
       %i[MailRead ContactSearch CalendarSearch CalendarRead].each do |const|
         tool = Pikuri::Thunderbird.const_get(const).new(backend: nil)
         assert_equal Pikuri::Thunderbird::INBOUND_LEGS, tool.trifecta_legs, const.to_s

@@ -21,6 +21,27 @@ what it already says.
 
 ---
 
+## D_mail_folder_names — Why does a mail folder go by its server path plus extra names, rather than the name Thunderbird shows?
+
+**Context.** `thunderbird_mail_search` compared `folder` with Gloda's own folder name, and its
+description suggested `INBOX`; Gloda calls that folder `Inbox`, or `Posteingang` in German, so the
+model was told that the inbox had no mail. Gloda's name is also out of date after a rename or a
+language change (`pikuri-thunderbird/design/architecture.md`, `folderLocations`).
+
+**Decision.** A folder is shown by its path on the server, which its URI gives, and `folder` takes
+every name `thunderbird_mail_folders` prints: the path, its last part, the roles `inbox`, `sent` and
+`trash`, and Gloda's name. A name that matches nothing is an error listing the folders, so a wrong
+guess costs one call.
+
+**Alternatives rejected.**
+
+- **Ignoring case alone** fixes `Inbox` but not `Posteingang`.
+- **Gloda's name as the one shown**: it can be the old name of a renamed folder.
+- **Paths and roles only**: a German user says "Posteingang", and the model rightly passes it on.
+- **A table of translated folder names**, for the user whose window says `Gesendet` where both the
+  server and Gloda say `Sent`: the model knows the languages already, so the parameter tells it to
+  prefer the roles, which cover every account.
+
 ## D_thunderbird_handoff — Why does an outbound tool hand its draft to a `Handoff` a host can replace, rather than launching Thunderbird itself?
 
 **Context.** Puri Web serves a phone from a box nobody sits at, where a Thunderbird window would

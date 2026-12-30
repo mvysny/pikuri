@@ -20,12 +20,16 @@ module Pikuri
       DEFAULT_LIMIT = 15
       MAX_LIMIT = 50
 
+      # @return [String] the folder property that has Thunderbird index it, as
+      #   its Properties window labels it.
+      INCLUDE_SETTING = '"Include messages in this folder in Global Search results"'
+
       # @return [String] opencode-shape description.
       DESCRIPTION = <<~DESC
         Search the user's local Thunderbird mail (subject, body, sender, recipients, attachment names) and return ranked matches.
 
         Usage:
-        - Free-text query and/or exact filters (sender, recipient, subject, date range, folder) — both optional; supply at least one.
+        - Free-text query and/or filters (sender, recipient, subject, date range, folder) — both optional; supply at least one.
         - Multiple words match broadly (any of them), and the best-matching messages rank first — so extra words widen the net and improve ranking rather than requiring all to appear.
         - With no query, the filters alone list matches newest-first — e.g. the latest mail from a sender is from="alice@acme.com" with no query.
         - Reads Thunderbird's own local index — local folders only; it never connects to any mail server.
@@ -34,7 +38,8 @@ module Pikuri
       DESC
 
       # @param backend [Gloda::Mail] the mail backend.
-      # @param profile [Profile] whose accounts name a Trash the search left out.
+      # @param profile [Profile] whose accounts own the folders, a Trash the
+      #   search left out among them.
       # @return [MailSearch]
       def initialize(backend:, profile:)
         @backend = backend
@@ -50,7 +55,10 @@ module Pikuri
             p.optional_string :subject, 'Only mail whose subject contains this, e.g. "receipt".'
             p.optional_string :after, 'Only mail on/after this date, e.g. "2026-01-01".'
             p.optional_string :before, 'Only mail on/before this date, e.g. "2026-06-30".'
-            p.optional_string :folder, 'Restrict to one folder by its exact name, e.g. "INBOX".'
+            p.optional_string :folder, 'Only mail in this folder, e.g. "inbox". "inbox", "sent" and "trash" work in any ' \
+                                       'language and cover every account: prefer them for those folders, whatever ' \
+                                       'the user calls them. Any other folder goes by its name or path, e.g. ' \
+                                       '"Projects/2026", as search results and the `thunderbird_mail_folders` tool show it.'
             p.optional_integer :limit, "Max matches (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT}), e.g. 10."
           },
           execute: lambda { |query: nil, from: nil, to: nil, subject: nil,
@@ -66,7 +74,8 @@ module Pikuri
       #   count only: a subject line is whatever the sender wrote), or
       #   {Pikuri::Tool::Result.error}, an index without any mail included:
       #   "no match" there would have the model tell the user that a mail it
-      #   never could see doesn't exist.
+      #   never could see doesn't exist. A folder nothing can be found in is an
+      #   error for the same reason.
       def self.run_search(backend:, profile:, trash:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
         # Refuse a match-everything call: with no query and no filter this
         # would dump the whole mailbox newest-first. Every real request has at
@@ -77,8 +86,21 @@ module Pikuri
         end
 
         limit = limit.to_i.clamp(1, MAX_LIMIT)
-        after_t = DateHelpers.parse_after(after)
-        before_t = DateHelpers.parse_before(before)
+        begin
+          after_t = DateHelpers.parse_after(after)
+          before_t = DateHelpers.parse_before(before)
+        rescue ArgumentError => e
+          return Pikuri::Tool::Result.error("bad date filter (#{e.message}).")
+        end
+        unless folder.to_s.strip.empty?
+          folders = MailFolder.all(backend:, profile:)
+          wanted = folders.select { _1.named?(folder) }
+          if wanted.none?(&:searched)
+            stats = backend.stats
+            log_empty(stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
+            return Pikuri::Tool::Result.error(stats[:messages].zero? ? Gloda::EMPTY : folder_error(folder, wanted, folders))
+          end
+        end
         # Fetch one past the cap so a full page is distinguishable from an
         # exhausted mailbox: getting limit+1 back means more exist, and the
         # header must say so — an LLM reads a full page as "that's everything"
@@ -86,8 +108,10 @@ module Pikuri
         # false-negative if the (limit+1)th distinct match falls outside the
         # backend's over-fetch window; rare, accepted.)
         hits = backend.search(query:, limit: limit + 1, from:, to:, subject:,
-                              after: after_t, before: before_t, folder:)
-        note = trash_note(trash.account_names)
+                              after: after_t, before: before_t, folder_uris: wanted&.map(&:uri))
+        # A Trash has its own note.
+        excluded = wanted.to_a.reject { _1.searched || _1.named?('trash') }
+        notes = [(excluded_note(excluded) if excluded.any?), trash_note(trash.account_names)].compact
         if hits.empty?
           stats = backend.stats
           log_empty(stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
@@ -95,20 +119,51 @@ module Pikuri
 
           empty = query.to_s.strip.empty? ? 'No mail matched those filters.' \
                                           : "No matching mail found for #{query.inspect}."
-          return Pikuri::Tool::Result.new(content: [empty, *note].join("\n\n"), summary: 'Found 0 messages')
+          return Pikuri::Tool::Result.new(content: [empty, *notes].join("\n\n"), summary: 'Found 0 messages')
         end
 
         has_more = hits.size > limit
         hits = hits.first(limit)
         Pikuri::Tool::Result.new(
-          content: [header(hits, has_more:, listing: query.to_s.strip.empty?), *hits.map { |h| render(h) }, *note].join("\n\n"),
+          content: [header(hits, has_more:, listing: query.to_s.strip.empty?), *hits.map { |h| render(h) }, *notes].join("\n\n"),
           summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'message')}#{'+' if has_more}"
         )
-      rescue ArgumentError => e
-        Pikuri::Tool::Result.error("bad date filter (#{e.message}).")
       rescue DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
+
+      # Why no folder can be searched: none has the name, or Thunderbird keeps
+      # every one that has out of its index. "No mail matched" there would have
+      # the model report an empty folder.
+      #
+      # @param folder [String] the name the model gave.
+      # @param wanted [Array<MailFolder>] those it names.
+      # @param folders [Array<MailFolder>] every one.
+      # @return [String]
+      def self.folder_error(folder, wanted, folders)
+        if wanted.empty?
+          return "no mail folder is named #{folder.inspect}.\nThe folders are:\n#{MailFolder.listing(folders)}"
+        end
+
+        excluded_note(wanted)
+      end
+      private_class_method :folder_error
+
+      # The model tells a spam folder by its name, in any language: Gloda
+      # doesn't say which one it is. Ticking the setting there would be bad
+      # advice, as Gloda still skips what is marked as spam, so a search would
+      # then find nothing without a word.
+      #
+      # @param folders [Array<MailFolder>] those Thunderbird keeps out of its index.
+      # @return [String]
+      def self.excluded_note(folders)
+        names = folders.map { "#{_1.path} (#{_1.account})" }.join(', ')
+        "Thunderbird keeps #{names} out of its search index, so mail there can't be searched. Spam is never " \
+          'searched: for a spam or junk folder, tell the user to look there in Thunderbird. For any other folder, ' \
+          'tell the user how to include it: in Thunderbird, right-click the folder, Properties, tick ' \
+          "#{INCLUDE_SETTING}."
+      end
+      private_class_method :excluded_note
 
       # Tells a search that rightly found nothing from one that reads the wrong
       # or an unfinished index. It names which arguments the model gave, never
@@ -188,8 +243,8 @@ module Pikuri
         return if names.empty?
 
         "Not searched: the Trash of #{names.join(', ')}. If the mail may have been deleted, tell the user " \
-          'how to include it: in Thunderbird, right-click that Trash folder, Properties, tick "Include ' \
-          'messages in this folder in Global Search results".'
+          'how to include it: in Thunderbird, right-click that Trash folder, Properties, tick ' \
+          "#{INCLUDE_SETTING}."
       end
       private_class_method :trash_note
 

@@ -109,7 +109,7 @@ module Pikuri
       def mbox_path(accounts, uri)
         server = accounts.server_for(uri) or
           raise Error, "no account in Thunderbird's prefs.js owns the folder #{uri.inspect}."
-        path = URI.decode_uri_component(uri[%r{\A\w+://[^/]+/(.+)\z}, 1].to_s)
+        path = Accounts.decode_uri(uri[%r{\A\w+://[^/]+/(.+)\z}, 1].to_s)
         store = server['storeContractID']
         if store && !store.end_with?('/berkeleystore;1')
           raise Error, "the account behind #{uri.inspect} stores mail as #{store}, which pikuri can't read (only mbox)."

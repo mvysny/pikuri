@@ -106,11 +106,11 @@ describe Pikuri::Thunderbird::Gloda::Mail do
       hits = mail.search(query: 'quarterly', limit: 10)
 
       assert_equal ['<e@x>'], hits.map { |h| h[:message_id] }
-      assert_equal 'All Mail', hits.first[:folder]
+      assert_equal '[Gmail]/All Mail', hits.first[:folder]
       assert_includes hits.first[:snippet], 'attached'
 
       listed = mail.search(query: '', limit: 10, subject: 'Quarterly').first
-      assert_equal 'All Mail', listed[:folder]
+      assert_equal '[Gmail]/All Mail', listed[:folder]
       assert_equal 'the report is attached', listed[:snippet]
     end
   end
@@ -143,8 +143,8 @@ describe Pikuri::Thunderbird::Gloda::Mail do
       # date filter: only the D4 invoice survives after: D2
       assert_equal ['gloda:5'], mail.search(query: 'invoice', limit: 10, after: D2).map { |h| h[:message_id] }
       # folder filter narrows to the All-Mail copy
-      folders = mail.search(query: 'invoice', limit: 10, folder: 'All Mail').map { |h| h[:folder] }
-      assert_equal ['All Mail'], folders
+      folders = mail.search(query: 'invoice', limit: 10, folder_uris: ['imap://me@x/[Gmail]/All Mail']).map { |h| h[:folder] }
+      assert_equal ['[Gmail]/All Mail'], folders
     end
   end
 
@@ -200,7 +200,7 @@ describe Pikuri::Thunderbird::Gloda::Mail do
       rec = mail.read(message_id: '<e@x>')
 
       assert rec[:downloaded]
-      assert_equal 'All Mail', rec[:folder]
+      assert_equal '[Gmail]/All Mail', rec[:folder]
       assert_equal 'the report is attached', rec[:body]
       assert_equal 'imap://me@x/[Gmail]/All Mail', rec[:folder_uris].first
     end
