@@ -55,5 +55,7 @@ Gem::Specification.new do |spec|
   # PDF text extraction. Pure Ruby — no native parser in the loop —
   # and lazy: a page's content stream parses only on Page#text access,
   # which is what makes the windowed reads cheap.
-  spec.add_dependency 'pdf-reader', '~> 2.15'
+  # 2.18 is the floor for its fixes against PDFs built to exhaust memory
+  # or CPU (CVE-2026-159134): the PDFs read here are untrusted.
+  spec.add_dependency 'pdf-reader', '~> 2.18'
 end

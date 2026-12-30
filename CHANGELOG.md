@@ -59,6 +59,7 @@ march on.
 - Fix the mail tools not seeing people in Cc or Bcc: `thunderbird_contact_search` and the `to` of `thunderbird_mail_search` now find them, and a draft to somebody only ever copied no longer warns that the user has never sent mail to their domain.
 - Fix `thunderbird_mail_read` showing a stray "undefined" after the recipients of a mail to several people.
 - Fix the mail tools giving a mail's last recipient somebody else's name from the address book, so that `thunderbird_contact_search` could answer with the wrong person's address, and cutting an address with an apostrophe, `sean.o'brien@acme.example` to `brien@acme.example`.
+- Fix `pikuri-pdf` allowing a `pdf-reader` that a malicious PDF can make exhaust memory or CPU (CVE-2026-159134): it now depends on `~> 2.18` (was `~> 2.15`).
 
 ## [0.2.0] - 2026-11-22
 
