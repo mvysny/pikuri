@@ -49,6 +49,7 @@ module Pikuri
 
         Usage:
         - Pass the id from a result of the `thunderbird_mail_search` tool.
+        - The To line leaves out who is in Cc or Bcc, though a search by recipient finds them.
         - Attachment contents are not included; read one by its number with the `thunderbird_mail_attachment_read` tool.
       DESC
 

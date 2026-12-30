@@ -57,7 +57,7 @@ module Pikuri
           "Title: #{ev.title}",
           "When: #{DateHelpers.when_label(ev)}",
           *('Repeats: yes' if ev.recurring?),
-          *("Calendar: #{ev.calendar}" if ev.calendar),
+          "Calendar: #{ev.calendar}",
           "Where: #{ev.location.to_s.strip.empty? ? '(none)' : ev.location.strip}",
           "Status: #{ev.status || '(none)'}",
           *attendee_lines(ev.attendees),

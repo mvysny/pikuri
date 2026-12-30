@@ -56,7 +56,7 @@ module Pikuri
           parameters: Parameters.build { |p|
             p.optional_string :query, 'Words or a phrase to find, e.g. "invoice from acme". Omit to list by the filters alone (newest first).'
             p.optional_string :from, 'Only mail whose sender contains this, e.g. "alice@acme.com".'
-            p.optional_string :to, 'Only mail whose recipients contain this, e.g. "me@example.com".'
+            p.optional_string :to, 'Only mail whose recipients, Cc and Bcc included, contain this, e.g. "me@example.com".'
             p.optional_string :subject, 'Only mail whose subject contains this, e.g. "receipt".'
             p.optional_string :after, 'Only mail on/after this date, e.g. "2026-01-01".'
             p.optional_string :before, 'Only mail on/before this date, e.g. "2026-06-30".'

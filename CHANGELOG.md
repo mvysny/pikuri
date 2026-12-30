@@ -54,7 +54,10 @@ march on.
 - `thunderbird_mail_reply` leaves out an original's recipient whose address a draft can't carry, and says how many it left out.
 - Fix `thunderbird_calendar_search` with an `after` missing what is already under way, such as a vacation begun last week.
 - Fix `thunderbird_calendar_read` answering a recurring event's current occurrence, whichever one the search found: the id now names the occurrence.
-- `thunderbird_calendar_search` ends by naming the calendars it couldn't search, whose Offline Support is off, rather than only when no event at all was stored, and it and `thunderbird_calendar_read` say which calendar an event is in.
+- `thunderbird_calendar_search` ends by naming the calendars it couldn't search, whose Offline Support is off or which Thunderbird switched off by itself, rather than only when no event at all was stored, and it and `thunderbird_calendar_read` say which calendar an event is in.
+- Fix `thunderbird_calendar_search` finding events of a calendar that the user switched off or removed, and missing all but the first date of a series set in one of Outlook's time zones.
+- Fix the mail tools not seeing people in Cc or Bcc: `thunderbird_contact_search` and the `to` of `thunderbird_mail_search` now find them, and a draft to somebody only ever copied no longer warns that the user has never sent mail to their domain.
+- Fix `thunderbird_mail_read` showing a stray "undefined" after the recipients of a mail to several people.
 
 ## [0.2.0] - 2026-11-22
 

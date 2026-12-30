@@ -245,6 +245,24 @@ describe 'pikuri-thunderbird tools' do
       end
     end
 
+    it 'names a calendar that Thunderbird switched off by itself, and says to switch it on' do
+      with_reader do |fake, reader|
+        fake.event(title: 'Team standup', start: Time.utc(2026, 5, 1, 12))
+        # As Thunderbird writes it after a failed login; the user's own choice is a bare true.
+        { 'Work' => '"true"', 'Hobby' => 'true' }.each do |name, disabled|
+          File.write(fake.profile.prefs_path, <<~JS, mode: 'a')
+            user_pref("calendar.registry.#{name}.name", "#{name}");
+            user_pref("calendar.registry.#{name}.type", "caldav");
+            user_pref("calendar.registry.#{name}.uri", "https://dav.example.com/#{name}/");
+            user_pref("calendar.registry.#{name}.cache.enabled", true);
+            user_pref("calendar.registry.#{name}.disabled", #{disabled});
+          JS
+        end
+        tool = Pikuri::Thunderbird::CalendarSearch.new(backend: reader.calendar)
+        assert_match(/\n\nNot searched: Work\. .*failed login.*switch the calendar on/, tool.run('query' => 'standup').to_s)
+      end
+    end
+
     it 'lists an event that began before the range and is still under way' do
       with_reader do |fake, reader|
         fake.event(title: 'Vacation', start: Time.new(2026, 7, 1), finish: Time.new(2026, 7, 14), all_day: true)

@@ -14,8 +14,11 @@ module Pikuri
     #
     # Thunderbird keeps a CalDAV calendar's events *in memory only* unless
     # "Offline Support" is enabled, so a calendar can look full in the UI yet
-    # have nothing on disk. Every result names those calendars and the setting,
-    # or the model would call a day free that isn't.
+    # have nothing on disk. It also switches a calendar off by itself, after a
+    # failed login for example. Every result names those calendars and what to do,
+    # or the model would call a day free that isn't. The backend doesn't tell which
+    # of the two it is, so the note covers both. A calendar that the user switched
+    # off is neither searched nor named.
     #
     # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Calendar}
     # backend it queries locks; see that class's +== Sharing+.
@@ -129,9 +132,10 @@ module Pikuri
       def self.unsearched_note(names)
         return if names.empty?
 
-        "Not searched: #{names.join(', ')}. Thunderbird doesn't store the events of such a calendar on this computer, " \
-          "so there may be more than found here. Tell the user so, and how to include it: in Thunderbird, " \
-          'right-click the calendar, Properties, tick "Offline Support".'
+        "Not searched: #{names.join(', ')}. Thunderbird either doesn't store the events of such a calendar on this " \
+          'computer, or switched the calendar off by itself, after a failed login for example, so there may be more ' \
+          'than found here. Tell the user so, and how to include it: in Thunderbird, right-click the calendar, ' \
+          'Properties, switch the calendar on if it is off, and tick "Offline Support" if it isn\'t ticked.'
       end
       private_class_method :unsearched_note
 
@@ -142,7 +146,7 @@ module Pikuri
         tail = +''
         tail << "  |  where: #{loc}" unless loc.empty?
         tail << '  |  repeats: yes' if event.recurring?
-        tail << "  |  calendar: #{event.calendar}" if event.calendar
+        tail << "  |  calendar: #{event.calendar}"
         <<~EV.chomp
           #{event.title.to_s.strip.empty? ? '(untitled)' : event.title.strip}
             when: #{DateHelpers.when_label(event)}#{tail}

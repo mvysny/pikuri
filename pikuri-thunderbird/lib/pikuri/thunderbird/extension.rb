@@ -24,7 +24,7 @@ module Pikuri
     #   to addresses; it rides Gloda's presence, not the +allow_compose_mail:+ flag.
     # * calendar search + read — registered *whenever a profile is found*,
     #   even with nothing cached: a search names the calendars it couldn't see
-    #   and how to turn on their Offline Support, which a bare "not registered"
+    #   and how to include them, which a bare "not registered"
     #   could not.
     #
     # == Wiring fewer surfaces

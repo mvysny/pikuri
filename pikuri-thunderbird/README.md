@@ -44,7 +44,7 @@ reply, so an assistant manipulated by a message it read can leave it out. See
   which setting to change. A PDF needs a PDF reader
   registered — the demo registers pikuri-pdf. An HTML attachment reads as raw
   markup unless pikuri-html is loaded — the demo loads it. For calendar: events must be cached to disk (a local calendar, or
-  a network calendar with "Offline Support" turned on).
+  a network calendar with "Offline Support" turned on), and the calendar switched on.
 
 ## Try it
 
