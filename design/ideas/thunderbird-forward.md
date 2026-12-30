@@ -6,7 +6,8 @@ reply, shipped 2026-11-27 ({Pikuri::Thunderbird::MailReply}). Give
 pikuri-thunderbird's outbound surface a forward. Its "No attachment ever
 ships" narrows to **"the only attachment that ships is a received mail
 Thunderbird forwards itself"**; a file from disk stays out, and the user
-attaches it by hand (§ Rejected). The owner's original intent was "not
+attaches it by hand (§ Rejected). The draft builder belongs in
+thunderbird_desktop, the tool here. The owner's original intent was "not
 today", not "never".
 
 ## Today

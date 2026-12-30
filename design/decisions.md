@@ -3516,8 +3516,7 @@ already spells removal as `nil`, and `BundlerEnv` relies on it, so a second
 spelling would need a translation layer where none exists today.
 
 **Why `BundlerEnv` lives in pikuri-core.** Its Ruby-serving consumers are all
-in pikuri-workshop — pikuri-code's `Bash`, pikuri-lsp and pikuri-mcp; in pikuri
-only `Thunderbird::Launcher` uses it, for the user's own long-lived Thunderbird.
+in pikuri-workshop — pikuri-code's `Bash`, pikuri-lsp and pikuri-mcp.
 Core still owns it: pikuri's `bin/` convention (`bundler/setup`) is what
 pollutes the environment, so the undo belongs beside the cause, and it is the
 other half of `Subprocess.spawn`'s `nil`-unsets `env:` contract. Every workshop
