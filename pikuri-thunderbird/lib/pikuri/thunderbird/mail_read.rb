@@ -14,8 +14,8 @@ module Pikuri
     #
     # The number is what +thunderbird_mail_attachment_read+ takes. Inbound-only.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
-    # backend it queries locks; see that class's +== Sharing+.
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Mailbox}
+    # it queries is safe to share.
     class MailRead < Pikuri::Tool
       # @return [Integer] hard cap on the body bytes returned. Gloda keeps at
       #   most {ThunderbirdDesktop::Gloda::PART_CAP} of each body part, but the parts of a message
@@ -29,7 +29,7 @@ module Pikuri
       # @return [String] stands in for the body and the attachment list of a
       #   message Thunderbird keeps only the headers of (an IMAP account or
       #   folder not kept offline, or a message past its size or age limit);
-      #   see {ThunderbirdDesktop::Gloda::Mail#read}'s +downloaded+. It names the settings as
+      #   see {ThunderbirdDesktop::Mailbox::Message#downloaded?}. It names the settings as
       #   Thunderbird 159 labels them (+am-offline.dtd+), so the model can tell
       #   the user what to change.
       NOT_DOWNLOADED_NOTE = "[Thunderbird has downloaded only this message's headers, so its text and " \
@@ -52,7 +52,7 @@ module Pikuri
         - Attachment contents are not included; read one by its number with the `thunderbird_mail_attachment_read` tool.
       DESC
 
-      # @param backend [ThunderbirdDesktop::Gloda::Mail] the mail backend.
+      # @param backend [ThunderbirdDesktop::Mailbox] the mail backend.
       # @return [MailRead]
       def initialize(backend:)
         @backend = backend
@@ -74,11 +74,11 @@ module Pikuri
       #   a size, because the subject is whatever the sender wrote), or
       #   {Pikuri::Tool::Result.error}.
       def self.run_read(backend:, message_id:)
-        rec = backend.read(message_id:)
+        rec = backend.read(message_id)
         return Pikuri::Tool::Result.error("no message found with id #{message_id.inspect}.") unless rec
 
-        attachments = rec[:attachments]
-        if !rec[:downloaded]
+        attachments = rec.attachments
+        if !rec.downloaded?
           listing = ' unknown'
         elsif attachments.empty?
           listing = ' (none)'
@@ -88,18 +88,20 @@ module Pikuri
           listing += "\n#{FORWARD_NOTE}" if attachments.any? { _1.content_type == 'message/rfc822' }
         end
         message = <<~MSG.chomp
-          Subject: #{rec[:subject]}
-          From: #{rec[:from]}
-          To: #{rec[:to]}
-          Date: #{DateHelpers.short_datetime(rec[:date])}
-          Folder: #{rec[:folder]}
+          Subject: #{rec.subject}
+          From: #{rec.from}
+          To: #{rec.to}
+          Date: #{DateHelpers.short_datetime(rec.date)}
+          Folder: #{rec.folder}
           Attachments:#{listing}
 
-          #{rec[:downloaded] ? body(rec[:body]) : NOT_DOWNLOADED_NOTE}
+          #{rec.downloaded? ? body(rec.body) : NOT_DOWNLOADED_NOTE}
         MSG
         Pikuri::Tool::Result.new(content: message,
                                  summary: "Read #{Pikuri::Tool.format_bytes(message.bytesize)}")
-      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::EmptyIndex
+        Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX)
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -107,11 +109,11 @@ module Pikuri
       # for a wrong index. Gloda's size is shown only when known (+-1+ for some
       # inline images), and never for a forwarded mail, where it is noise.
       #
-      #   attachment_listing(rec[:attachments])
+      #   attachment_listing(rec.attachments)
       #   # =>   1. invoice.pdf (application/pdf, 1.4 MB)
       #   #      2. Fwd.eml (forwarded email)
       #
-      # @param attachments [Array<ThunderbirdDesktop::Gloda::Attachment>]
+      # @param attachments [Array<ThunderbirdDesktop::Mailbox::AttachmentInfo>]
       # @return [String] one indented line per attachment, numbered from 1.
       def self.attachment_listing(attachments)
         attachments.each_with_index.map do |a, i|

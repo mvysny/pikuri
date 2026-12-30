@@ -16,7 +16,7 @@ module Pikuri
     # (no hidden content, no remote beacons) plus the human's own pre-send review.
     #
     # Sharing: +P_one_agent+ on its own account, not its backend's — the
-    # {ThunderbirdDesktop::Gloda} the {ComposeGuard}'s novelty check queries is +P_shared_locked+.
+    # {ThunderbirdDesktop::Contacts} the {ComposeGuard}'s novelty check queries is +P_shared_locked+.
     # Each call launches its own compose window, and the human at that window
     # is the real serialization point: two agents composing at once means two
     # windows and no way to tell which agent asked for which.
@@ -59,7 +59,7 @@ module Pikuri
         "the user opens the draft, checks the recipient and body and sends it themselves.\n\n#{USAGE}"
 
       # @param handoff [Handoff] where the vetted draft goes
-      # @param backend [ThunderbirdDesktop::Gloda::Contacts, nil] contact resolver for the
+      # @param backend [ThunderbirdDesktop::Contacts, nil] contact resolver for the
       #   recipient-novelty check; +nil+ degrades it to a "couldn't check" note.
       # @return [MailCompose]
       def initialize(handoff:, backend: nil)
@@ -98,7 +98,7 @@ module Pikuri
         opens = @handoff.opens_thunderbird?
         Pikuri::Tool::Result.new(content: [opens ? CHECKLIST : OFFER_CHECKLIST, *verdict.notes].join("\n\n"),
                                  summary: opens ? 'Handed to Thunderbird' : 'Offered to the user', extra:)
-      rescue ThunderbirdDesktop::Launcher::Error => e
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error("#{e.message}")
       end
     end

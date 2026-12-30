@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
-require 'mail'
-
 module Pikuri
   module Thunderbird
     # The +thunderbird_mail_reply+ tool: compose's threaded twin, and like it
     # an egress leg that never sends. The model names a message and writes the
-    # reply text; pikuri derives the rest from the original and hands the
-    # draft to its {Handoff}, Thunderbird's compose window by default, where
-    # the human reviews it and clicks Send:
+    # reply text, {ThunderbirdDesktop::Reply} derives the rest from the
+    # original, and the draft goes to the {Handoff}, Thunderbird's compose
+    # window by default, where the human reviews it and clicks Send:
     #
     #   reply.run('message_id' => 'plan-3@lumo-studio.example', 'body' => 'Thursday works.')
     #   # a compose window, from the identity plan-3 reached:
@@ -35,7 +33,7 @@ module Pikuri
     # is why mail the user sent is refused: a draft's recipients never got it.
     #
     # Sharing: +P_one_agent+ on its own account, as {MailCompose}: the human at
-    # each compose window is the serialization point. Its {ThunderbirdDesktop::Gloda} backend is
+    # each compose window is the serialization point. Its {ThunderbirdDesktop::Mailbox} is
     # +P_shared_locked+.
     class MailReply < Pikuri::Tool
       # @return [String] the pre-send checklist, as {MailCompose::CHECKLIST}.
@@ -81,18 +79,13 @@ module Pikuri
         'Offer the user a threaded reply to one local Thunderbird message, to open in their own mail app, review ' \
         "and send. This does NOT send mail: the user opens the draft, checks it and sends it themselves.\n\n#{USAGE}"
 
-      # @param mail [ThunderbirdDesktop::Gloda::Mail] finds the original and its decoded text.
-      # @param store [ThunderbirdDesktop::MessageStore] the original's headers, which Gloda
-      #   doesn't keep (+Reply-To+, +References+, To apart from Cc).
-      # @param profile [ThunderbirdDesktop::Profile] the identities ({ThunderbirdDesktop::Accounts}).
+      # @param mail [ThunderbirdDesktop::Mailbox] finds the original, and whom a reply goes to.
       # @param handoff [Handoff] where the vetted draft goes
-      # @param contacts [ThunderbirdDesktop::Gloda::Contacts, nil] resolver for {ComposeGuard}'s
+      # @param contacts [ThunderbirdDesktop::Contacts, nil] resolver for {ComposeGuard}'s
       #   recipient-novelty check.
       # @return [MailReply]
-      def initialize(mail:, store:, profile:, handoff:, contacts: nil)
+      def initialize(mail:, handoff:, contacts: nil)
         @mail = mail
-        @store = store
-        @profile = profile
         @guard = ComposeGuard.new(backend: contacts)
         @handoff = handoff
         super(
@@ -117,100 +110,54 @@ module Pikuri
       #   {Pikuri::Tool::Result.error} when the original can't be answered
       #   from here.
       def reply(message_id:, body:, reply_all:)
-        rec = @mail.read(message_id:) or
+        reply = @mail.reply_to(message_id, all: reply_all)
+        original = reply && @mail.read(message_id) or
           return Pikuri::Tool::Result.error("no message found with id #{message_id.inspect}.")
-        why = refusal(rec) and return Pikuri::Tool::Result.error(why)
+        # Thunderbird can index the text, or drop it, between the two reads, and
+        # the quote is from this one.
+        raise ThunderbirdDesktop::NotDownloaded unless original.downloaded?
 
-        raw = @store.raw_message(message_id: rec[:message_id], folder_uris: rec[:folder_uris]) or
-          return Pikuri::Tool::Result.error("this message is no longer stored on this computer, #{elsewhere}")
-        original = ::Mail.new(raw[/\A.*?\r?\n\r?\n/m] || raw)
-        accounts = ThunderbirdDesktop::Accounts.read(@profile)
-        mine = accounts.identities.map { _1.email.downcase }
-        from = addresses(original, 'From')
-        if from.any? { mine.include?(_1.downcase) }
-          return Pikuri::Tool::Result.error("this message is from the user, #{elsewhere}")
-        end
+        return Pikuri::Tool::Result.error("this message is from the user, #{elsewhere}") if reply.own?
 
-        to = addresses(original, 'Reply-To').then { _1.empty? ? from : _1 }
-        cc = reply_all ? others(original, to, mine) : []
-        verdict = @guard.check(to: to.join(','), cc: cc.join(','), subject: "Re: #{rec[:subject]}".strip,
-                               body:, echo: false)
+        verdict = @guard.check(to: reply.to.join(','), cc: reply.cc.join(','), subject: reply.subject, body:, echo: false)
         return Pikuri::Tool::Result.error(verdict.error) unless verdict.ok
 
-        quote = ThunderbirdDesktop::ReplyDraft.quote(text: rec[:body], author: author(original, from), date: rec[:date])
-        extra = @handoff.mail(Handoff::Mail.new(from: identity(original, rec[:folder_uris].first, accounts),
-                                                to: verdict.to, cc: verdict.cc, subject: verdict.subject,
-                                                thread: [*chain(original), rec[:message_id]],
-                                                body: "#{verdict.body}\n\n#{quote}\n"))
+        quote = ThunderbirdDesktop::ReplyDraft.quote(text: original.body, author: reply.author, date: original.date)
+        extra = @handoff.mail(Handoff::Mail.new(from: reply.from, to: verdict.to, cc: verdict.cc, subject: verdict.subject,
+                                                thread: reply.thread, body: "#{verdict.body}\n\n#{quote}\n"))
         opens = @handoff.opens_thunderbird?
-        Pikuri::Tool::Result.new(content: [opens ? CHECKLIST : OFFER_CHECKLIST, *verdict.notes].join("\n\n"),
+        notes = [*verdict.notes, *skipped_note(reply.skipped)]
+        Pikuri::Tool::Result.new(content: [opens ? CHECKLIST : OFFER_CHECKLIST, *notes].join("\n\n"),
                                  summary: opens ? 'Reply handed to Thunderbird' : 'Reply offered to the user', extra:)
-      rescue ThunderbirdDesktop::Launcher::Error, ThunderbirdDesktop::MessageStore::Error, ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::NotDownloaded
+        Pikuri::Tool::Result.error("Thunderbird has only this message's headers, #{elsewhere}")
+      rescue ThunderbirdDesktop::NotStored
+        Pikuri::Tool::Result.error("this message is no longer stored on this computer, #{elsewhere}")
+      rescue ThunderbirdDesktop::NoMessageId
+        Pikuri::Tool::Result.error("this message has no Message-ID to thread a reply to, #{elsewhere}")
+      rescue ThunderbirdDesktop::EmptyIndex
+        Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX)
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error(e.message)
       end
 
       private
 
-      # @param rec [Hash] from {ThunderbirdDesktop::Gloda::Mail#read}.
-      # @return [String, nil] why this message can't be answered from here.
-      def refusal(rec)
-        if !rec[:downloaded]
-          "Thunderbird has only this message's headers, #{elsewhere}"
-        elsif rec[:message_id].start_with?('gloda:')
-          "this message has no Message-ID to thread a reply to, #{elsewhere}"
-        end
+      # Without the addresses, which the sender wrote (see {ComposeGuard#check}'s
+      # +echo+).
+      #
+      # @param skipped [Array<String>] {ThunderbirdDesktop::Reply#skipped}.
+      # @return [String, nil] +nil+ when nobody was left out.
+      def skipped_note(skipped)
+        return if skipped.empty?
+
+        "Left out #{skipped.size} of the original's recipients, whose address a draft can't carry. Tell the user " \
+          "to compare the draft's recipients with the original's, and to type in whoever is missing."
       end
 
       # @return [String] what ends a refusal: {ELSEWHERE}, or for a host's
       #   {Handoff} {OFFER_ELSEWHERE}.
       def elsewhere = @handoff.opens_thunderbird? ? ELSEWHERE : OFFER_ELSEWHERE
-
-      # @param header [Mail::Message] the original's headers.
-      # @param name [String] an address header.
-      # @return [Array<String>] its addresses; none when it is absent or
-      #   doesn't parse as addresses.
-      def addresses(header, name)
-        field = header[name] or return []
-        field.field.respond_to?(:addresses) ? field.addresses.compact : []
-      end
-
-      # @return [String] whom the quote's attribution names: the From display
-      #   name, else its address.
-      def author(header, from)
-        field = header['From']
-        name = field.display_names.first if field&.field.respond_to?(:display_names)
-        name || from.first || 'The sender'
-      end
-
-      # @return [Array<String>] the original's To and Cc, less the user's own
-      #   addresses and the reply's +to+, for +reply_all+.
-      def others(header, to, mine)
-        taken = (to + mine).map(&:downcase)
-        (addresses(header, 'To') + addresses(header, 'Cc')).uniq(&:downcase).reject { taken.include?(_1.downcase) }
-      end
-
-      # @return [Array<String>] the original's own thread, oldest first: its
-      #   +References+, else its +In-Reply-To+. {Handoff::Mail} drops a malformed id.
-      def chain(header)
-        %w[References In-Reply-To].each do |name|
-          ids = header.header[name]&.value.to_s.scan(/<([^<>\s]+)>/).flatten
-          return ids unless ids.empty?
-        end
-        []
-      end
-
-      # The identity the original reached, as Thunderbird's own reply picks it:
-      # the first of the user's addresses its To, then Cc, names, else the
-      # default of the account whose folder holds it.
-      #
-      # @return [ThunderbirdDesktop::Accounts::Identity, nil] +nil+ leaves it to Thunderbird.
-      def identity(header, folder_uri, accounts)
-        mine = accounts.identities
-        (addresses(header, 'To') + addresses(header, 'Cc')).each do |addr|
-          found = mine.find { _1.email.casecmp?(addr) } and return found
-        end
-        accounts.identities_for(folder_uri).first
-      end
     end
   end
 end

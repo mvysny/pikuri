@@ -22,7 +22,7 @@ module Pikuri
     #   homoglyph that would otherwise pass {Pikuri::Sanitizer}'s mixed-script
     #   check as pure ASCII).
     # * *Soft warn* — the novelty check: a recipient domain the user has never
-    #   sent mail to (per {ThunderbirdDesktop::Gloda::Contacts#domains_sent_to}) stays in the draft
+    #   sent mail to (per {ThunderbirdDesktop::Contacts#domains_sent_to}) stays in the draft
     #   but earns a loud note urging out-of-band verification. A
     #   hard reject here would fire on every genuinely-new correspondent. A body
     #   carrying an *encoded-looking blob* (a long base64, hex or base32 run —
@@ -87,7 +87,7 @@ module Pikuri
       #   novelty) for the observation.
       Verdict = Data.define(:ok, :error, :to, :cc, :bcc, :subject, :body, :notes)
 
-      # @param backend [ThunderbirdDesktop::Gloda::Contacts, nil] contact resolver for the novelty
+      # @param backend [ThunderbirdDesktop::Contacts, nil] contact resolver for the novelty
       #   check; +nil+ disables it (the verdict then carries a "couldn't check"
       #   note).
       # @return [ComposeGuard]
@@ -202,7 +202,7 @@ module Pikuri
         notes << "You have never sent mail to #{whom}. If you expected a " \
                  'familiar contact, watch for a look-alike domain and verify out of ' \
                  'band (not by replying to a suspect message).'
-      rescue ThunderbirdDesktop::Gloda::UnsupportedSchema, ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::Error => e
         LOGGER.warn("recipient-novelty check unavailable: #{e.message}")
         notes << "Couldn't check whether you've mailed these recipients before — " \
                  'double-check the address is correct.'

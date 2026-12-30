@@ -6,7 +6,7 @@ require 'tzinfo'
 module Pikuri
   module Thunderbird
     # Shared presentation helpers turning backend records into the compact,
-    # LLM-facing text the tools emit. Kept out of {ThunderbirdDesktop::Gloda}/{ThunderbirdDesktop::Calendar} so those
+    # LLM-facing text the tools emit. Kept out of {ThunderbirdDesktop::Mailbox}/{ThunderbirdDesktop::Calendar} so those
     # stay pure data accessors (raw {Time}s + tz strings), and out of the
     # tool classes so mail/calendar render dates identically.
     module DateHelpers
@@ -22,13 +22,12 @@ module Pikuri
       # own zone's clock when that one differs. An all-day event is a date or
       # a date range, honoring the iCal exclusive DTEND.
       #
-      # @param event [Hash] a {ThunderbirdDesktop::Calendar} record (+:start+, +:end+, +:all_day+,
-      #   +:start_tz+).
+      # @param event [ThunderbirdDesktop::Calendar::Hit, ThunderbirdDesktop::Calendar::Event]
       # @return [String]
       def self.when_label(event)
-        return '(no date)' unless event[:start]
+        return '(no date)' unless event.start
 
-        event[:all_day] ? all_day_label(event) : timed_label(event)
+        event.all_day? ? all_day_label(event) : timed_label(event)
       end
 
       # @param time [Time, nil]
@@ -39,19 +38,19 @@ module Pikuri
 
       # @return [String]
       def self.all_day_label(event)
-        start_date = event[:start].strftime('%Y-%m-%d')
-        return start_date unless event[:end]
+        start_date = event.start.strftime('%Y-%m-%d')
+        return start_date unless event.finish
 
-        last = (event[:end] - 86_400).strftime('%Y-%m-%d') # DTEND is exclusive
+        last = (event.finish - 86_400).strftime('%Y-%m-%d') # DTEND is exclusive
         last == start_date ? start_date : "#{start_date} – #{last}"
       end
       private_class_method :all_day_label
 
       # @return [String]
       def self.timed_label(event)
-        start, finish = event.values_at(:start, :end).map { |t| t&.getlocal }
-        tz = event[:start_tz].to_s
-        own_start, own_end = event.values_at(:start, :end).map { |t| t && in_zone(t, tz) }
+        start, finish = [event.start, event.finish].map { |t| t&.getlocal }
+        tz = event.start_tz.to_s
+        own_start, own_end = [event.start, event.finish].map { |t| t && in_zone(t, tz) }
         label = "#{span(start, finish)} #{start.strftime('%:z')}"
         return label if own_start.nil? || own_start.utc_offset == start.utc_offset
 

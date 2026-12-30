@@ -83,26 +83,23 @@ module Pikuri
 
         limit = limit.to_i.clamp(1, MAX_LIMIT)
         recurring = { 'recurring' => true, 'single' => false }[recurrence]
-        # Fetch one past the cap so a full page is distinguishable from an
-        # exhausted calendar (see {MailSearch.run_search}); limit+1 back means
-        # more exist and {header} says so, rather than let the model read a
-        # full page as the whole calendar.
-        hits = backend.search(query:, limit: limit + 1, recurring:,
+        # The page says whether more exist, and {header} must too, rather than let
+        # the model read a full page as the whole calendar.
+        page = backend.search(query: query.to_s, limit:, recurring:,
                               after: DateHelpers.parse_after(after), before: DateHelpers.parse_before(before))
+        hits = page.hits
         if hits.empty?
           return Pikuri::Tool::Result.new(content: offline_or_no_match(backend, query),
                                           summary: 'Found 0 events')
         end
 
-        has_more = hits.size > limit
-        hits = hits.first(limit)
         Pikuri::Tool::Result.new(
-          content: [header(shown: hits.size, has_more:), *hits.map { |h| render(h) }].join("\n\n"),
-          summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'event')}#{'+' if has_more}"
+          content: [header(shown: hits.size, has_more: page.more?), *hits.map { |h| render(h) }].join("\n\n"),
+          summary: "Found #{Pikuri::Tool.pluralize(hits.size, 'event')}#{'+' if page.more?}"
         )
       rescue ArgumentError => e
         Pikuri::Tool::Result.error("bad date filter (#{e.message}).")
-      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -138,14 +135,14 @@ module Pikuri
 
       # @return [String]
       def self.render(event)
-        loc = event[:location].to_s.strip
+        loc = event.location.to_s.strip
         tail = +''
         tail << "  |  where: #{loc}" unless loc.empty?
-        tail << '  |  repeats: yes' if event[:recurring]
+        tail << '  |  repeats: yes' if event.recurring?
         <<~EV.chomp
-          #{event[:title].to_s.strip.empty? ? '(untitled)' : event[:title].strip}
+          #{event.title.to_s.strip.empty? ? '(untitled)' : event.title.strip}
             when: #{DateHelpers.when_label(event)}#{tail}
-            id: #{event[:event_id]}
+            id: #{event.id}
         EV
       end
       private_class_method :render

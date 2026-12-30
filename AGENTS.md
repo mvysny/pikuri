@@ -86,7 +86,7 @@ relevant its `bin/`, `prompts/`, `examples/` (a demo's sample input) and `design
 - [pikuri-workshop](https://github.com/mvysny/pikuri-workshop), a separate repo — the gems that need a cage: a shell, the coding agent, the OS assistant, LSP, MCP, skills, tasks, mem0, docker extractors; and search by meaning (vectordb, rag), which needs no cage.
 - [thunderbird_desktop](https://github.com/mvysny/thunderbird_desktop), a separate repo — everything that knows Thunderbird and nothing of LLMs: finds its profile, reads its mail, contacts and calendars, opens a draft in it. A fact about Thunderbird, and the fix for one, goes there; what to tell the model about it stays here. See `design/ideas/thunderbird-desktop.md`.
 - `bin/pikuri-*` — demo entry points a user runs, not gem executables, with their prompts in `prompts/`; production binaries live downstream.
-- `dev/` — tooling for whoever develops pikuri, never run by a user or a reader; a gem's own lives in `<gem>/dev/`. `dev/demo-home/build` builds the demo `~/Documents` on a machine with no files of its own there (the dev VM); `pikuri-thunderbird/dev/testbed/` adds the demo mailbox on top. See `D_thunderbird_testbed`.
+- `dev/` — tooling for whoever develops pikuri, never run by a user or a reader; a gem's own lives in `<gem>/dev/`. `dev/demo-home/build` builds the demo `~/Documents` on a machine with no files of its own there (the dev VM).
 
 ## Conventions
 

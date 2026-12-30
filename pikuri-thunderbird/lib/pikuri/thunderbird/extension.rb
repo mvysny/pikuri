@@ -77,14 +77,14 @@ module Pikuri
     #
     # == One instance per agent
     #
-    # An instance mints its own snapshot base and owns the {ThunderbirdDesktop::Gloda} / {ThunderbirdDesktop::Calendar}
-    # it builds (closing them on the agent's +on_close+), so handing one
-    # extension to two agents puts two backends on one snapshot path, where
+    # An instance mints its own snapshot base and owns the {ThunderbirdDesktop::Reader}
+    # it builds (closing it on the agent's +on_close+), so handing one
+    # extension to two agents puts two readers on one snapshot path, where
     # they +cp -f+ under each other's open fd. Give each agent its own
     # extension. To share the ~1 s index rebuild between agents instead, share
-    # the *backend*: both are +P_shared_locked+ (see {ThunderbirdDesktop::Gloda}'s +== Sharing+),
-    # so a host builds one and registers the tools on their +backend:+ keyword
-    # itself. There is deliberately no +gloda:+ keyword here — the seam would
+    # the *reader*: it is +P_shared_locked+, so a host opens one and registers
+    # the tools on their +backend:+ keyword
+    # itself. There is deliberately no +reader:+ keyword here — the seam would
     # have to hand this class's +on_close+ ownership back to the host, and no
     # host has asked yet.
     #
@@ -211,7 +211,7 @@ module Pikuri
 
       # @param c [Pikuri::Agent::Configurator]
       # @return [void]
-      # @raise [ThunderbirdDesktop::Profile::DiscoveryError] on an ambiguous install (fail loud).
+      # @raise [ThunderbirdDesktop::ProfileError] on an ambiguous install (fail loud).
       def configure(c)
         profile = ThunderbirdDesktop::Profile.discover(profile_dir: @profile_dir)
         unless profile
@@ -221,19 +221,19 @@ module Pikuri
         LOGGER.info("Thunderbird profile: #{profile.dir} (#{profile.index_label})" \
                     "#{". Found in #{ThunderbirdDesktop::Profile.survey}" unless @profile_dir}")
 
-        # Gloda backs mail *and* contacts, and also the resolver behind
-        # compose's novelty warn — so it is built when any of the three wants
-        # it, and not at all otherwise (no request, no snapshot of the mail
-        # index).
-        contacts, mail, store = wire_gloda(c, profile) if @surfaces.intersect?(%i[mail contacts]) || @allow_compose_mail
-        wire_calendar(c, profile) if @surfaces.include?(:calendar)
+        # A store is copied by its first query, so one that no tool here reads
+        # never is. The mail index backs mail *and* contacts, and also the
+        # resolver behind compose's novelty warn.
+        reader = open_reader(c, profile) if @surfaces.any? || @allow_compose_mail
+        contacts, mail = wire_gloda(c, profile, reader) if @surfaces.intersect?(%i[mail contacts]) || @allow_compose_mail
+        wire_calendar(c, reader) if @surfaces.include?(:calendar)
         # Compose and create need no Gloda (only a Thunderbird binary); the
         # contacts resolver, when present, powers the recipient-novelty warn
         # and is nil otherwise. Reply rides compose's flag but needs the mail
         # tools: only a search hands the model a message id to answer.
         handoff = @handoff || Handoff.new(profile:)
         c.add_tool MailCompose.new(backend: contacts, handoff:) if @allow_compose_mail
-        c.add_tool MailReply.new(mail:, store:, profile:, contacts:, handoff:) if @allow_compose_mail && mail
+        c.add_tool MailReply.new(mail:, contacts:, handoff:) if @allow_compose_mail && mail
         c.add_tool CalendarCreate.new(handoff:) if @allow_create_calendar_event
         nil
       end
@@ -248,7 +248,7 @@ module Pikuri
       # a warning, wire nothing, the agent still constructs), which is right for a
       # general host and wrong for one that just told its user it added a
       # private + untrusted leg. "Wired" and not "available" on purpose —
-      # {ThunderbirdDesktop::Gloda#available?} answers whether an index exists, this answers
+      # {ThunderbirdDesktop::Profile#gloda?} answers whether an index exists, this answers
       # whether the leg attached, and with +surfaces:+ the second can now be
       # +false+ by the host's own choice.
       #
@@ -276,19 +276,31 @@ module Pikuri
 
       private
 
+      # @param c [Pikuri::Agent::Configurator]
+      # @param profile [ThunderbirdDesktop::Profile]
+      # @return [ThunderbirdDesktop::Reader] closed, its copies deleted, with the
+      #   agent, or at exit when nobody closes that.
+      def open_reader(c, profile)
+        reader = ThunderbirdDesktop.open(profile:, cache_dir: @cache_base)
+        Pikuri::Finalizers.register(reader)
+        c.on_close { reader.close }
+        reader
+      end
+
       # Wires whichever of the two Gloda-backed surfaces were requested, and
       # returns the contact resolver whenever the index is there — the resolver
       # is *not* gated on the +:contacts+ surface, because compose's novelty
       # warn is a safety check rather than a tool the model can call.
       #
-      # @return [Array(ThunderbirdDesktop::Gloda::Contacts, ThunderbirdDesktop::Gloda::Mail, ThunderbirdDesktop::MessageStore), nil] the
-      #   resolver, then the mail backend and store when +:mail+ was wired
-      #   (else +nil+ each); +nil+ when the index is absent or frozen (both
-      #   Gloda-backed surfaces then omitted, however loudly asked for).
-      def wire_gloda(c, profile)
-        gloda = ThunderbirdDesktop::Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(@cache_base, 'mail'))
-        Pikuri::Finalizers.register { gloda.delete_snapshot }
-        unless gloda.available?
+      # @param c [Pikuri::Agent::Configurator]
+      # @param profile [ThunderbirdDesktop::Profile]
+      # @param reader [ThunderbirdDesktop::Reader]
+      # @return [Array(ThunderbirdDesktop::Contacts, ThunderbirdDesktop::Mailbox), nil] the
+      #   resolver, then the mail backend when +:mail+ was wired (else +nil+);
+      #   +nil+ when the index is absent or frozen (both Gloda-backed surfaces
+      #   then omitted, however loudly asked for).
+      def wire_gloda(c, profile, reader)
+        unless profile.gloda?
           LOGGER.warn("Gloda index absent (#{profile.gloda_path}); mail and contact tools disabled.")
           return nil
         end
@@ -303,34 +315,29 @@ module Pikuri
                       "and its default preferences can't be read. If new mail is missing, check #{ThunderbirdDesktop::Profile::INDEXING_SETTING}")
         end
 
-        contacts = ThunderbirdDesktop::Gloda::Contacts.new(gloda: gloda)
         if @surfaces.include?(:mail)
-          mail = ThunderbirdDesktop::Gloda::Mail.new(gloda: gloda)
-          store = ThunderbirdDesktop::MessageStore.new(profile:)
+          mail = reader.mail
           c.add_tool MailSearch.new(backend: mail, profile:)
-          c.add_tool MailFolders.new(backend: mail, profile:)
+          c.add_tool MailFolders.new(backend: mail)
           c.add_tool MailRead.new(backend: mail)
-          c.add_tool MailAttachmentRead.new(backend: mail, store:)
+          c.add_tool MailAttachmentRead.new(backend: mail)
           @wired << :mail
         end
         # A pure read, and useful on its own ("what's Jon's address?"), so it
         # rides Gloda's presence rather than the egress-gated compose flag.
         if @surfaces.include?(:contacts)
-          c.add_tool ContactSearch.new(backend: contacts)
+          c.add_tool ContactSearch.new(backend: reader.contacts)
           @wired << :contacts
         end
-        c.on_close { gloda.close }
-        [contacts, mail, store]
+        [reader.contacts, mail]
       end
 
+      # @param c [Pikuri::Agent::Configurator]
+      # @param reader [ThunderbirdDesktop::Reader]
       # @return [void]
-      def wire_calendar(c, profile)
-        calendar = ThunderbirdDesktop::Calendar.new(calendar_dbs: profile.calendar_dbs,
-                                                  cache_dir: File.join(@cache_base, 'calendar'))
-        Pikuri::Finalizers.register { calendar.delete_snapshot }
-        c.add_tool CalendarSearch.new(backend: calendar)
-        c.add_tool CalendarRead.new(backend: calendar)
-        c.on_close { calendar.close }
+      def wire_calendar(c, reader)
+        c.add_tool CalendarSearch.new(backend: reader.calendar)
+        c.add_tool CalendarRead.new(backend: reader.calendar)
         @wired << :calendar
       end
     end

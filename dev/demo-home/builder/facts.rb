@@ -6,12 +6,11 @@ require 'yaml'
 
 module Pikuri
   module Demo
-    # +dev/demo-home/facts.yml+, read for one build day. The templates (this folder's
-    # +documents/+, the Thunderbird testbed's +mail.yml+) are ERB with this object as +f+:
+    # +dev/demo-home/facts.yml+, read for one build day. The templates
+    # (+documents/+) are ERB with this object as +f+:
     #
     #   <%= f.invoice.iban %>              # nested keys read as methods
-    #   <%= f.day(f.invoice.due) %>        # "18 November 2026"
-    #   <%= f.person(:mira) %>             # "Mira Koskinen <mira@lumo-studio.example>"
+    #   <%= f.iso(f.invoice.due) %>        # "2026-11-18"
     class Facts
       # Read-only dot access over a YAML hash.
       class Node
@@ -62,31 +61,8 @@ module Pikuri
       def date(offset) = @today + offset
 
       # @param offset [Integer]
-      # @return [String] e.g. "18 November 2026".
-      def day(offset) = date(offset).strftime('%-d %B %Y')
-
-      # @param offset [Integer]
       # @return [String] e.g. "2026-11-18".
       def iso(offset) = date(offset).iso8601
-
-      # @param weekday [String] e.g. "thursday".
-      # @return [Integer] days from {#today} to the next such weekday (0 if today).
-      def next_weekday(weekday)
-        (Date::DAYNAMES.map(&:downcase).index(weekday.to_s) - @today.wday) % 7
-      end
-
-      # @param key [Symbol, String] a key under +people+, or +:owner+.
-      # @return [String] "Name <address>".
-      def person(key)
-        p = key.to_s == 'owner' ? @root.owner : @root.people[key]
-        raise ArgumentError, "no person #{key.inspect} in #{PATH}" unless p
-
-        "#{p.name} <#{p.email}>"
-      end
-
-      # @param key [Symbol, String]
-      # @return [String] the bare address.
-      def email(key) = person(key)[/<(.+)>/, 1]
 
       # @param amount [Numeric]
       # @return [String] e.g. "EUR 1,284.50".

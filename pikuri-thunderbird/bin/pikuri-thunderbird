@@ -118,7 +118,7 @@ begin
     # (compose a message, create a calendar event).
     c.add_extension tb_ext
   end
-rescue ThunderbirdDesktop::Profile::DiscoveryError => e
+rescue ThunderbirdDesktop::ProfileError => e
   warn "Thunderbird profile problem: #{e.message}"
   exit 1
 end

@@ -12,7 +12,9 @@ describe Pikuri::Thunderbird::DateHelpers do
     after { ENV['TZ'] = @old_tz }
 
     def label(start, finish, tz)
-      DateHelpers.when_label({ start: start, end: finish, all_day: false, start_tz: tz })
+      DateHelpers.when_label(ThunderbirdDesktop::Calendar::Hit.new(
+        id: 'e', title: 'T', start:, finish:, start_tz: tz, finish_tz: tz, all_day: false, recurring: false, location: nil
+      ))
     end
 
     it 'reads an event set in the machine zone on the machine clock alone' do

@@ -37,7 +37,7 @@ module Pikuri
           name: 'thunderbird_calendar_read',
           description: DESCRIPTION,
           parameters: Parameters.build { |p|
-            p.required_string :event_id, 'The id from a search result, e.g. "abc123-uid".'
+            p.required_string :event_id, 'The id from a search result, whole, e.g. "4f1c-88/abc123@example.com".'
           },
           execute: lambda { |event_id:|
             CalendarRead.run_read(backend: @backend, event_id:)
@@ -49,22 +49,22 @@ module Pikuri
       # @return [Pikuri::Tool::Result] the formatted event (+"Read 1 event"+),
       #   or {Pikuri::Tool::Result.error}.
       def self.run_read(backend:, event_id:)
-        ev = backend.read(event_id:)
+        ev = backend.read(event_id)
         return Pikuri::Tool::Result.error("no event found with id #{event_id.inspect}.") unless ev
 
-        desc = ev[:description].to_s.strip
+        desc = ev.description.to_s.strip
         detail = [
-          "Title: #{ev[:title]}",
+          "Title: #{ev.title}",
           "When: #{DateHelpers.when_label(ev)}",
-          *('Repeats: yes' if ev[:recurring]),
-          "Where: #{ev[:location].to_s.strip.empty? ? '(none)' : ev[:location].strip}",
-          "Status: #{ev[:status] || '(none)'}",
-          *attendee_lines(ev[:attendees]),
+          *('Repeats: yes' if ev.recurring?),
+          "Where: #{ev.location.to_s.strip.empty? ? '(none)' : ev.location.strip}",
+          "Status: #{ev.status || '(none)'}",
+          *attendee_lines(ev.attendees),
           '',
           desc.empty? ? '(no description)' : desc
         ].join("\n")
         Pikuri::Tool::Result.new(content: detail, summary: 'Read 1 event')
-      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error(e.message)
       end
 
@@ -78,10 +78,9 @@ module Pikuri
       #     - Alice Organizer <alice@example.com> — accepted
       #     - carol@example.com — tentative (optional)
       #
-      # @param people [Array<ThunderbirdDesktop::IcalLine::Attendee>, nil] +Calendar#read+'s +:attendees+.
+      # @param people [Array<ThunderbirdDesktop::IcalLine::Attendee>]
       # @return [Array<String>]
       def self.attendee_lines(people)
-        people = Array(people)
         return [] if people.empty?
 
         lines = []

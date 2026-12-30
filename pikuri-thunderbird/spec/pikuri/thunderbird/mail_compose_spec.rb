@@ -1,51 +1,51 @@
 # frozen_string_literal: true
 
 describe Pikuri::Thunderbird::MailCompose do
-  # Capture the launch instead of spawning Thunderbird.
   def tool(seen: nil)
-    @launched = []
-    launched = @launched
+    @drafts = ThunderbirdDesktop::Testing::FakeDrafts.new
     backend = seen && Class.new { define_method(:domains_sent_to) { |d| d & seen } }.new
-    launcher = Object.new
-    launcher.define_singleton_method(:launch) { |uri| launched << uri }
-    Pikuri::Thunderbird::MailCompose.new(backend: backend, handoff: handoff(launcher))
+    described_class.new(backend:, handoff: Pikuri::Thunderbird::Handoff.new(profile: nil, drafts: @drafts))
   end
 
-  # @return [Pikuri::Thunderbird::Handoff] the default, over a profile it never stages in
-  def handoff(launcher)
-    Pikuri::Thunderbird::Handoff.new(profile: ThunderbirdDesktop::Profile.new(dir: '/nonexistent', variant: :override),
-                                     launcher:)
-  end
-
-  it 'hands off a mailto URI and returns the pre-send checklist' do
+  it 'hands off the draft and returns the pre-send checklist' do
     out = tool(seen: ['acme.com']).run('to' => 'a@acme.com', 'subject' => 'Hi', 'body' => 'Hello').to_s
-    assert_equal 1, @launched.size
-    assert_equal 'mailto:a@acme.com?subject=Hi&body=Hello', @launched.first
+    assert_equal 1, @drafts.opened.size
+    draft = @drafts.opened.first
+    assert_equal [['a@acme.com'], 'Hi', 'Hello'], [draft.to, draft.subject, draft.body]
     assert_match(/Nothing has been sent/, out)
   end
 
   it 'refuses a poisoned body and launches nothing' do
     out = tool.run('to' => 'a@acme.com', 'body' => "hi\u{202e}kcah").to_s # RLO reversal
-    assert_empty @launched
+    assert_empty @drafts.opened
     assert_match(/\AError: /, out)
   end
 
   it 'relays the recipient-novelty warning in the observation' do
     out = tool(seen: ['paypal.com']).run('to' => 'a@paypa1.com', 'body' => 'ok').to_s
-    assert_equal 1, @launched.size
+    assert_equal 1, @drafts.opened.size
     assert_match(/never sent mail to paypa1\.com/, out)
   end
 
   it 'still opens a window (empty To, body kept) when the recipient is dropped' do
     out = tool.run('to' => "a@m\u{ed}crosoft.com", 'body' => 'ok').to_s # í look-alike
-    assert_equal ['mailto:?body=ok'], @launched
+    assert_equal [[[], 'ok']], @drafts.opened.map { [_1.to, _1.body] }
     assert_match(/To omitted/, out)
   end
 
-  it 'Errors when the Thunderbird binary cannot be found (real launcher)' do
-    launcher = ThunderbirdDesktop::Launcher.new(thunderbird_bin: '/nonexistent/thunderbird-xyz')
-    t = Pikuri::Thunderbird::MailCompose.new(handoff: handoff(launcher))
-    assert_match(/not found/, t.run('to' => 'a@acme.com', 'body' => 'ok').to_s)
+  it "Errors on a recipient that isn't one bare address, which Thunderbird could read as two" do
+    ['Alice <a@acme.com>', 'a@acme.com%2Ceve@evil.example'].each do |to|
+      out = tool(seen: ['acme.com']).run('to' => to, 'body' => 'ok').to_s
+      assert_empty @drafts.opened
+      assert_match(/\AError: .*not a single email address/, out)
+    end
+  end
+
+  it 'Errors when the Thunderbird binary cannot be found' do
+    Dir.mktmpdir do |dir|
+      t = described_class.new(handoff: Pikuri::Thunderbird::Handoff.new(profile: nil, drafts: drafts_without_thunderbird(dir)))
+      assert_match(/\AError: .*not found/, t.run('to' => 'a@acme.com', 'body' => 'ok').to_s)
+    end
   end
 
   it "tells a host's offered draft as offered, never as a Thunderbird window, and keeps its extra" do

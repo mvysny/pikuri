@@ -41,6 +41,16 @@ march on.
 - Fix `thunderbird_mail_search` finding nothing in `INBOX` when Thunderbird calls it `Inbox` or `Posteingang`: `folder` now takes a path, its last part, `inbox` / `sent` / `trash` or the local name, in any case, and an unknown or unindexed folder is an error (`D_mail_folder_names`).
 - **Breaking:** `Pikuri::Thunderbird::Gloda::Mail#search` takes `folder_uris:` instead of `folder:`, and its hits and `#read` give the folder's path on the server (`[Gmail]/All Mail`) rather than Gloda's name for it. Get the URIs of a name from `ThunderbirdDesktop::MailFolder.all`.
 - **Breaking:** Everything in `Pikuri::Thunderbird` that knows Thunderbird but no LLM moves to a gem of its own, [`thunderbird_desktop`](https://github.com/mvysny/thunderbird_desktop): `Profile`, `Accounts`, `DatabaseSnapshot`, `Gloda`, `MailFolder`, `MessageStore`, `Calendar`, `Recurrence`, `IcalLine`, `UnsearchedTrash`, `Launcher`, `MailtoUri`, `ReplyDraft` and `IcsEvent` are now `ThunderbirdDesktop::…`. `Profile#stage` becomes `ThunderbirdDesktop::Outbox#stage`.
+- Fix the calendar tools never seeing a calendar store that Thunderbird creates after the agent started.
+- Fix `thunderbird_mail_attachment_read` failing the whole LLM request on a text attachment in a charset it doesn't name: what can't be read is now marked with U+FFFD.
+- Fix `thunderbird_calendar_create` and `thunderbird_mail_reply` ending the turn when the draft's file can't be written, as on a full disk: the model now gets the error.
+- **Breaking:** The mail tools read through a `ThunderbirdDesktop::Mailbox`, which `MailSearch`, `MailFolders`, `MailRead` and `MailAttachmentRead` take as `backend:` and `MailReply` as `mail:`. Drop the `store:` of `MailAttachmentRead` and `MailReply` and the `profile:` of `MailFolders` and `MailReply`, and rescue `ThunderbirdDesktop::ProfileError` for `Profile::DiscoveryError`.
+- **Breaking:** `Pikuri::Thunderbird::Gloda::Contacts` is now `ThunderbirdDesktop::Contacts`, and its `#resolve(query, limit:)` is `#search(query:, limit:)`, which answers a page: read its `hits`.
+- **Breaking:** The id that `thunderbird_calendar_search` gives and `thunderbird_calendar_read` takes now starts with the calendar's, as the same event can be in several calendars.
+- **Breaking:** `Pikuri::Thunderbird::Handoff.new` takes `drafts:`, a `ThunderbirdDesktop::Drafts`, instead of `launcher:`.
+- Fix drafts opening in Thunderbird's default profile when `Extension.new(profile_dir:)` picked another.
+- `thunderbird_mail_compose` refuses a recipient that isn't one bare address, `Mira <mira@lumo.example>` say, since Thunderbird can read an odd one as two recipients.
+- `thunderbird_mail_reply` leaves out an original's recipient whose address a draft can't carry, and says how many it left out.
 
 ## [0.2.0] - 2026-11-22
 

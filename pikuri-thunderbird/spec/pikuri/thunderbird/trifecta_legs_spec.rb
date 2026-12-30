@@ -49,13 +49,13 @@ RSpec.describe 'Thunderbird trifecta legs' do
       assert_equal Pikuri::Thunderbird::INBOUND_LEGS,
                    Pikuri::Thunderbird::MailSearch.new(backend: nil, profile: nil).trifecta_legs
       assert_equal Pikuri::Thunderbird::INBOUND_LEGS,
-                   Pikuri::Thunderbird::MailFolders.new(backend: nil, profile: nil).trifecta_legs
+                   Pikuri::Thunderbird::MailFolders.new(backend: nil).trifecta_legs
       %i[MailRead ContactSearch CalendarSearch CalendarRead].each do |const|
         tool = Pikuri::Thunderbird.const_get(const).new(backend: nil)
         assert_equal Pikuri::Thunderbird::INBOUND_LEGS, tool.trifecta_legs, const.to_s
       end
       # An attachment is untrusted the way a body is, so it adds no new leg.
-      tool = Pikuri::Thunderbird::MailAttachmentRead.new(backend: nil, store: nil)
+      tool = Pikuri::Thunderbird::MailAttachmentRead.new(backend: nil)
       assert_equal Pikuri::Thunderbird::INBOUND_LEGS, tool.trifecta_legs
     end
 
@@ -65,7 +65,7 @@ RSpec.describe 'Thunderbird trifecta legs' do
     end
 
     it 'tags mail_reply as an approver-gated hand-off, as compose' do
-      tool = Pikuri::Thunderbird::MailReply.new(mail: Object.new, store: Object.new, profile: Object.new,
+      tool = Pikuri::Thunderbird::MailReply.new(mail: Object.new,
                                                 handoff: Pikuri::Thunderbird::Handoff.new(profile: nil))
       assert_equal Pikuri::Thunderbird::OUTBOUND_LEGS, tool.trifecta_legs
     end

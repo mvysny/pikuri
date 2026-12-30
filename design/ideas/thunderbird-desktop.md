@@ -17,24 +17,29 @@ click that makes a draft safe.
 
 ## To do here
 
-1. **Follow the gem's API** as it changes hashes to values and strings to data. Then `MailSearch` only words
-   a result, `MailAttachmentRead` no longer walks MIME, and `Handoff` opens a draft in one call.
-2. **Before the next release:** the gem must be on RubyGems, and the `Gemfile` line that takes it from git
+1. **Before the next release:** the gem must be on RubyGems, and the `Gemfile` line that takes it from git
    goes. pikuri-thunderbird can't be released before.
-3. **Puri**, on pikuri's git master, breaks on its next update: it uses `Profile` and its `#stage`,
-   `DatabaseSnapshot`, `Accounts::Identity`, `MailtoUri`, `ReplyDraft` and `IcsEvent` by their old names. Its
+2. **Puri**, on pikuri's git master, breaks on its next update: it uses `Profile` and its `#stage`,
+   `DatabaseSnapshot`, `Accounts::Identity`, `MailtoUri`, `ReplyDraft` and `IcsEvent` by their old names, and
+   a `Handoff` with `launcher:`, now `drafts:`. Its
    `Gemfile` needs the gem's git line too, as pikuri's repo no longer holds it.
-4. **The testbed.** Its engine moves to the gem, its world (`mail.yml`, `dev/demo-home`) stays, and `build`
-   runs the engine from a checkout beside this one. Not run since the split: `compare-forwards` and
-   `builder/target.rb` were changed for it, untried.
-5. **The entries of `decisions.md`** about Thunderbird itself move with what they explain:
-   `D_thunderbird_attachment_bytes`, `D_recurrence_expansion`, and parts of `D_thunderbird_testbed`,
-   `D_mail_folder_names`, `D_attachment_path_handle` and `D_gloda_locks_mcp_does_not`.
-6. **Say that the gem is part of what you read** (`D_read_what_you_run`): the lines left pikuri's count, not the
+3. **What pikuri still needs of the gem that isn't public:** whether a body was cut (`MailRead` compares it
+   with `Gloda::PART_CAP`), and a forwarded mail taken apart (`ForwardedMail.parse`).
+4. **To hand over to the gem:**
+   - A spec: whose Trash a search names, with Junk, an empty Local Folders Trash and a removed account left out.
+     `tools_spec.rb` holds it until then.
+   - From the dropped testbed (`git show babeb47e:pikuri-thunderbird/design/architecture.md`, § The testbed),
+     what its docs lack: `DISABLE_WAYLAND=1` for a run on Xvfb, hand-offs tested over Marionette with
+     `STATE_REMOTE_EXPLICIT`, the store folder that a second account on one host gets, Send Later as the
+     ground truth of what Send writes.
+   - The entries of `decisions.md` about Thunderbird itself, with what they explain:
+     `D_thunderbird_attachment_bytes`, `D_recurrence_expansion`, and parts of `D_mail_folder_names`,
+     `D_attachment_path_handle` and `D_gloda_locks_mcp_does_not`.
+5. **Say that the gem is part of what you read** (`D_read_what_you_run`): the lines left pikuri's count, not the
    reader's evening.
 
-`thunderbird-forward.md` waits for the gem's API, which changes how a stored message is read. Its draft
-builder then belongs in the gem, its tool here.
+`thunderbird-forward.md` no longer waits: the gem's API for reading a stored message is there. Its draft
+builder belongs in the gem, its tool here.
 
 ## Open
 

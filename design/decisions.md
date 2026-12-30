@@ -161,8 +161,8 @@ honoured the mark, and the import kept it.
 - **Its safety would rest on code pikuri doesn't own:** every server honouring the mark, and
   Thunderbird's importer never calling the function that strips it. Google documents nothing
   and reports conflict (Mozilla bug 997784 has it notifying guests despite the mark), and the
-  importer would need re-checking after every Thunderbird upgrade, against a CalDAV server the
-  testbed would have to keep.
+  importer would need re-checking after every Thunderbird upgrade, against a CalDAV server we
+  would have to keep.
 - **It's a feature with no claim on pikuri** (`D_gem_placement`): it fixes no bug and closes no
   hole in a promise, and neither the secretary nor the book needs it. Their offsite and dentist
   scenes make their point with events that have no guests.
@@ -525,7 +525,7 @@ the model copies it, and the walk descends any depth. The numbers are
 handles, so a forward's list must be the one Gloda shows for the same mail at
 top level. That rule was measured, not ported, on Apple Mail, Outlook and
 odd-leaf fixtures (thunderbird_desktop's `design/thunderbird.md`, "What
-`attachmentInfos` lists"); `dev/testbed/compare-forwards` re-checks it.
+`attachmentInfos` lists").
 
 **Alternatives rejected.**
 
@@ -1066,55 +1066,30 @@ pikuri-workshop's to build, never core's.
 
 ---
 
-## D_thunderbird_testbed — How do we test the Thunderbird tools without anyone's real mail?
+## D_thunderbird_testbed — How do we test the Thunderbird tools without anyone's real mail, and without a Thunderbird?
 
-**Context.** The mail and calendar tools read stores only a running Thunderbird builds: the
-Gloda index, the mbox files, the calendar's SQLite. Until 2026-11-13 the only populated profile
-on the dev VM was the owner's real one, and testing the secretary against it put real mail into
-session logs and transcripts — a medical appointment reminder among them. That profile was
-deleted from the VM the same day.
+**Context.** The mail and calendar tools read stores only a running Thunderbird builds. Until
+2026-11-13 the only populated profile on the dev VM was the owner's real one, and testing the
+secretary against it put real mail into session logs and transcripts. A testbed followed, in
+`pikuri-thunderbird/dev/testbed/`: a real headless Thunderbird, synced from a dovecot on loopback,
+indexing a made-up mailbox. When everything that knows Thunderbird moved to thunderbird_desktop, so did
+the reason for a real one.
 
-**Decision.** A dev-only testbed, `pikuri-thunderbird/dev/testbed/`, on a machine with no Thunderbird
-data of its own. We write only Thunderbird's *inputs* (`user.js`, mbox, `.ics`), and a real
-headless Thunderbird builds its own stores from them, so pikuri is tested against what
-Thunderbird really writes. The demo profile is Thunderbird's only, default profile, so
-auto-discovery and the hand-offs run for real. It serves whoever develops pikuri — capturing the
-book's transcripts, agents testing the tools — and nobody else: a reader runs pikuri on their own
-mail. How it works: `pikuri-thunderbird/design/architecture.md` § The testbed.
-
-The demo account is **IMAP, synced from a real IMAP server** (a dovecot on loopback, up only
-during a build), because most users' mail, the owner's included, is IMAP, and specs on fixtures
-cover `ImapMail/` only as we believe it to be. An IMAP folder's `.msf` and UIDs come from the
-server's replies and a reparse means a refetch, so mbox dropped into `ImapMail/` (the trick
-that serves Local Folders) doesn't carry over.
+**Decision.** No Thunderbird here, and no testbed (dropped 2026-12-30). pikuri-thunderbird uses only
+thunderbird_desktop's public API, so its specs run on what that gem offers for the purpose:
+`Testing::FakeProfile`, a small profile the real reader opens, and `Testing::FakeDrafts`. The gem's own
+live specs run on real Thunderbirds, and check there that the tables and columns the fake writes exist.
 
 **Alternatives rejected.**
 
-- **Synthesize the stores ourselves.** It would test pikuri against pikuri's own reading of the
-  schema. The first Thunderbird-built profile showed what fixtures hide: a literal `undefined`
-  in Gloda's author text, `Re:` dropped from subjects, ghost rows, inbound-only senders counted as
-  correspondents. The specs keep their small fixtures for unit tests.
-- **A hand-built profile copied around.** Not reproducible, and it drifts. Its good half, a
-  ready profile in seconds, is the build's own cached tarball.
-- **A demo beside a real profile (`--dir`).** Built and dropped the same day. The testbed has no
-  user with a real profile, and its hand-offs would open in the real Thunderbird, because
-  `Launcher` runs plain `thunderbird <arg>`.
-- **A demo mailbox for the book's readers.** Their transcripts wouldn't match ours anyway (the
-  model doesn't answer twice the same), a reader can stage the injection by mailing themselves,
-  and "rehearse on fake mail first" undercuts the chapter's case that real mail is safe here.
-- **A stub `thunderbird` that logs what a hand-off would open.** Reading the compose window
-  back from a real Thunderbird over Marionette tests what Thunderbird parsed, not what pikuri
-  meant to send.
-- **A POP3 account (the first testbed).** It covered `Mail/` only, the path the fewest users
-  are on.
-- **Filling an IMAP account through Thunderbird alone, no server.** Every call that puts mail
-  into an IMAP folder becomes an IMAP `APPEND`; offline, Thunderbird queues it as a pending
-  operation behind a placeholder message with a made-up key. That profile is wrong exactly where
-  it matters — placeholder keys, not UIDs; pending-operation state; an offline store written by
-  another code path — a state no real profile is in.
-- **An IMAP server of our own.** Thunderbird's fake one (`Imapd.sys.mjs`) lives in its source
-  tree's tests, not in the snap; a Ruby one would be a protocol server (UID FETCH,
-  BODYSTRUCTURE, …) to write and debug just to feed a test, and never quite a real one.
+- **Keep the testbed beside the fakes.** Some 3300 lines, a snap, dovecot and Xvfb to keep working, to
+  test again what the gem's live specs test, and on one Thunderbird where they run several.
+- **Fixtures of our own**, which the specs had: SQL for tables that are the gem's private business, so
+  each of its changes broke specs here that had nothing to say about it.
+
+**Consequences.** There is no demo mailbox to run a binary against, so a new transcript for the book's
+secretary chapter needs one made: a `FakeProfile`, which `bin/pikuri-thunderbird` takes as
+`--profile-dir` and `bin/pikuri-secretary` can't be given yet, or the old testbed, in git at `babeb47e`.
 
 ## D_no_metagem — Why is there no `gem install pikuri` that brings in every gem?
 

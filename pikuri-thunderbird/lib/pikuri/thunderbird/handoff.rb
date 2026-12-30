@@ -21,7 +21,7 @@ module Pikuri
     # +:human_reviewed+ on that. And it builds what it offers through the
     # format's builder here, {ThunderbirdDesktop::MailtoUri} or {ThunderbirdDesktop::IcsEvent}, since a draft's text
     # is not escaped for any format, and that escaping is the injection
-    # defense. Only a {ThunderbirdDesktop::Launcher::Error} comes back to the model as an
+    # defense. Only a {ThunderbirdDesktop::Error} comes back to the model as an
     # +Error:+; anything else a host's raises is a bug, and propagates. See
     # +D_thunderbird_handoff+.
     #
@@ -98,12 +98,12 @@ module Pikuri
       # @param profile [ThunderbirdDesktop::Profile] of the Thunderbird that opens the drafts;
       #   a reply's +.eml+ and an event's +.ics+ are staged for it ({ThunderbirdDesktop::Outbox})
       #   until pikuri exits
-      # @param launcher [ThunderbirdDesktop::Launcher] test seam; what opens Thunderbird
+      # @param drafts [ThunderbirdDesktop::Drafts, nil] test seam, a +FakeDrafts+ there; nil opens
+      #   them in Thunderbird
       # @return [Handoff]
-      def initialize(profile:, launcher: ThunderbirdDesktop::Launcher.new)
+      def initialize(profile:, drafts: nil)
         @profile = profile
-        @outbox = nil
-        @launcher = launcher
+        @drafts = drafts
       end
 
       # @return [Boolean] true: the draft opens in a Thunderbird window on this
@@ -115,15 +115,16 @@ module Pikuri
       #
       # @param draft [Handoff::Mail]
       # @return [Hash{String => Object}] nothing for the result's +extra+
+      # @raise [ThunderbirdDesktop::InvalidAddress] when a recipient isn't one bare address
       # @raise [ThunderbirdDesktop::Launcher::Error] when Thunderbird can't be started
+      # @raise [ThunderbirdDesktop::Outbox::Error] when a reply's file can't be written
       def mail(draft)
         if draft.reply?
-          eml = ThunderbirdDesktop::ReplyDraft.build(from: draft.from, to: draft.to, cc: draft.cc,
-                                                     subject: draft.subject, thread: draft.thread, body: draft.body)
-          @launcher.launch(outbox.stage(eml, 'eml'))
+          # In place of a ThunderbirdDesktop::Reply, whose fields a draft shares: only
+          # the vetted recipients and subject are left of the one it came from.
+          drafts.reply(draft, body: draft.body)
         else
-          @launcher.launch(ThunderbirdDesktop::MailtoUri.build(to: draft.to, cc: draft.cc, bcc: draft.bcc,
-                                                               subject: draft.subject, body: draft.body))
+          drafts.mail(to: draft.to, cc: draft.cc, bcc: draft.bcc, subject: draft.subject, body: draft.body)
         end
         {}
       end
@@ -134,16 +135,17 @@ module Pikuri
       # @param draft [Handoff::Event]
       # @return [Hash{String => Object}] nothing for the result's +extra+
       # @raise [ThunderbirdDesktop::Launcher::Error] when Thunderbird can't be started
+      # @raise [ThunderbirdDesktop::Outbox::Error] when the event's file can't be written
       def event(draft)
-        @launcher.launch(outbox.stage(ThunderbirdDesktop::IcsEvent.build(**draft.to_h), 'ics'))
+        drafts.event(**draft.to_h)
         {}
       end
 
       private
 
-      # @return [ThunderbirdDesktop::Outbox] made for the first draft that needs a file
-      def outbox
-        @outbox ||= ThunderbirdDesktop::Outbox.new(profile: @profile, name: OUTBOX_NAME)
+      # @return [ThunderbirdDesktop::Drafts] made for the first draft
+      def drafts
+        @drafts ||= ThunderbirdDesktop::Drafts.new(profile: @profile, outbox: OUTBOX_NAME)
                                               .tap { Pikuri::Finalizers.register(_1) }
       end
     end

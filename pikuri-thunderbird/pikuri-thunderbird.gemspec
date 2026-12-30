@@ -59,11 +59,9 @@ Gem::Specification.new do |spec|
   # calendar stores, and how to open a draft in it. Versioned on its own.
   spec.add_dependency 'thunderbird_desktop', '~> 0.1'
 
-  # Parse-only: a stored message, down to one attachment part, and the headers
-  # a reply answers. `require 'mail'` loads Net::SMTP, but nothing here calls
-  # Mail#deliver or delivery_method.
-  spec.add_dependency 'mail', '~> 2.9'
-
   # Shows an event on its own zone's clock beside the machine's.
   spec.add_dependency 'tzinfo', '~> 2.0'
+
+  # The specs read a reply's staged draft back with it.
+  spec.add_development_dependency 'mail', '~> 2.9'
 end

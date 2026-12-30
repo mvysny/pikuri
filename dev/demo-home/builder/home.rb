@@ -12,8 +12,7 @@ module Pikuri
     # carries a marker file, {MARKER}; the build refuses while it is non-empty
     # and unmarked, and never deletes an unmarked directory.
     class Home
-      # The marker every demo directory carries, here and in the Thunderbird
-      # testbed's profile.
+      # The marker every demo directory carries.
       MARKER = '.pikuri-demo'
 
       # Raised when the guard finds something that isn't a demo.

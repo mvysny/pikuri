@@ -101,7 +101,9 @@ remain: the bytes are a double-click away rather than on screen
 
 ## Testbed findings: Thunderbird 160 (2026-11-23)
 
-**How.** A headless `dev/testbed/session`. Each hand-off was a real
+**How.** A headless session of the testbed pikuri had until 2026-12-30
+(`pikuri-thunderbird/dev/testbed/`, in git at `babeb47e`; the gem
+thunderbird_desktop has its own in `dev/testbed/`). Each hand-off was a real
 command line, `Cu.createCommandLine([...], null,
 Ci.nsICommandLine.STATE_REMOTE_EXPLICIT)`, given to Thunderbird's own
 `MessengerContentHandler#handle`: the handler a remoted `thunderbird
@@ -205,7 +207,7 @@ presumably be `mailbox:` → `mailbox-message:`; not tried.
   `-compose "type=3,originalMsgURI=…"` open from? A `mailto:` always takes
   the default identity, which for a reply would have revealed the other
   address (architecture.md § Hand-off mechanics); `-compose` takes
-  `preselectid=`. Test on the testbed's second account. If the forward
+  `preselectid=`. Test on a profile with two accounts. If the forward
   doesn't follow the original's account, allowlist `preselectid`, its
   value the identity the original reached as {Pikuri::Thunderbird::MailReply}
   picks it, never the model's.
@@ -249,11 +251,10 @@ presumably be `mailbox:` → `mailbox-message:`; not tried.
   moment is safe to reap it. The chip turned out to open into what
   leaves, so `Q_trifecta_grade` settled without reopening this.
 - `Q_display_run` — re-run the forward tables through the real `setsid
-  thunderbird …` remoting in a `--display` session (`DISABLE_WAYLAND=1`,
-  architecture.md § The testbed); the modal-alert cases and the chip's
+  thunderbird …` remoting in a `--display` session (`DISABLE_WAYLAND=1`); the modal-alert cases and the chip's
   double-click matter most there, since a human meets them. Reply's ran
   2026-11-27 and passed.
-- `Q_doc_order` — rewrite the invariant now, or after the testbed has
+- `Q_doc_order` — rewrite the invariant now, or after a real Thunderbird has
   answered the mechanics questions?
 
 ## On graduation
@@ -275,4 +276,4 @@ selection, the provenance gap, why file attach is the user's job, why the
 forwarded chip passes the careful-human bar) → a `D_` entry in
 `design/decisions.md`; the § Testbed findings tables → architecture.md
 § Hand-off mechanics, for the shapes that ship, and the trusted-click
-mechanics → § The testbed's Marionette bullets; a CHANGELOG line.
+mechanics → thunderbird_desktop's docs; a CHANGELOG line.

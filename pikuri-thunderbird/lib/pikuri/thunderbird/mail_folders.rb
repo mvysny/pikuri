@@ -12,8 +12,8 @@ module Pikuri
     #
     # Inbound-only.
     #
-    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Gloda}
-    # backend it queries locks; see that class's +== Sharing+.
+    # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Mailbox}
+    # it queries is safe to share.
     class MailFolders < Pikuri::Tool
       # @return [String] opencode-shape description.
       DESCRIPTION = <<~DESC
@@ -26,17 +26,15 @@ module Pikuri
         - A message kept in several folders counts in each, so the counts don't add up to the number of distinct messages.
       DESC
 
-      # @param backend [ThunderbirdDesktop::Gloda::Mail] the mail backend.
-      # @param profile [ThunderbirdDesktop::Profile] whose accounts own the folders.
+      # @param backend [ThunderbirdDesktop::Mailbox] the mail backend.
       # @return [MailFolders]
-      def initialize(backend:, profile:)
+      def initialize(backend:)
         @backend = backend
-        @profile = profile
         super(
           name: 'thunderbird_mail_folders',
           description: DESCRIPTION,
           parameters: Parameters::EMPTY,
-          execute: -> { MailFolders.run_list(backend: @backend, profile: @profile) },
+          execute: -> { MailFolders.run_list(backend: @backend) },
           trifecta_legs: Pikuri::Thunderbird::INBOUND_LEGS
         )
       end
@@ -45,13 +43,15 @@ module Pikuri
       #   {Pikuri::Tool::Result.error} while Thunderbird is too busy to read,
       #   or when its index holds no mail: it knows the folders before their
       #   mail, and "0 messages" would have the model report an empty mailbox.
-      def self.run_list(backend:, profile:)
-        folders = ThunderbirdDesktop::MailFolder.all(backend:, profile:)
+      def self.run_list(backend:)
+        folders = backend.folders
         return Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX) if folders.sum(&:messages).zero?
 
         Pikuri::Tool::Result.new(content: listing(folders),
                                  summary: "Found #{Pikuri::Tool.pluralize(folders.size, 'folder')}")
-      rescue ThunderbirdDesktop::DatabaseSnapshot::TornError => e
+      rescue ThunderbirdDesktop::EmptyIndex
+        Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX)
+      rescue ThunderbirdDesktop::Error => e
         Pikuri::Tool::Result.error(e.message)
       end
 

@@ -6,9 +6,7 @@
 #
 # Builds the demo home: Alex Novak's ~/Documents, from this folder
 # (facts.yml, documents/), on a machine with no files of its own there (the
-# dev VM). The same facts feed pikuri-thunderbird's testbed, whose build
-# runs this one with the same --today, so the invoice in the inbox is the
-# invoice in ~/Documents; run this alone when only the files matter.
+# dev VM).
 #
 #   dev/demo-home/build
 #   dev/demo-home/build --today 2026-11-13
