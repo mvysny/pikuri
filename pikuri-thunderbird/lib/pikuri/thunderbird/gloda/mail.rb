@@ -155,6 +155,27 @@ module Pikuri
           end
         end
 
+        # What the index holds, for the log line of a search that found nothing.
+        #
+        # @return [Hash{Symbol => Object}] +messages:+, those a search can
+        #   return, copies counted one by one; +downloaded:+, how many of them
+        #   Gloda saw the body of (see {#read}); +folders:+; +never_indexed:+,
+        #   how many of those Gloda skips; +newest:+, the latest message's
+        #   +Time+, +nil+ without one.
+        def stats
+          @gloda.with_fresh_db do |db|
+            messages, downloaded, newest = db.execute(<<~SQL).first
+              SELECT count(*), count(c.c2attachmentNames), max(m.date)
+              FROM messages m JOIN messagesText_content c ON c.docid = m.id
+              WHERE m.deleted = 0
+            SQL
+            folders, never_indexed = db.execute(<<~SQL, [NEVER_INDEXED]).first
+              SELECT count(*), count(CASE WHEN indexingPriority = ? THEN 1 END) FROM folderLocations
+            SQL
+            { messages:, downloaded:, folders:, never_indexed:, newest: to_time(newest) }
+          end
+        end
+
         private
 
         # @param json [String, nil] +messages.jsonAttributes+.

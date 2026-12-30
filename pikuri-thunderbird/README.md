@@ -28,8 +28,9 @@ reply, so an assistant manipulated by a message it read can leave it out. See
 
 - Linux, with Thunderbird installed as a snap or from your distro's packages
   (Thunderbird's Flatpak isn't supported).
-- For mail search: Thunderbird's global search index (Gloda) enabled — the
-  default.
+- For mail search: *Settings → General → Turn on search across all email
+  accounts* (*Enable Global Search and Indexer* in an older Thunderbird) on. It
+  is by default, but not in Fedora's package.
 - To find deleted mail too: right-click the account's Trash folder in
   Thunderbird, Properties, and tick "Include messages in this folder in Global
   Search results". On an IMAP account also tick "Select this folder for

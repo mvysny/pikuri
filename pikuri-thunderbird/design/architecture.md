@@ -355,7 +355,12 @@ attachments are still checked only on that one install.
 ### Mail: the Gloda index (`global-messages-db.sqlite`) — the mail source
 
 A complete, pre-decoded search index, kept current only while Thunderbird's
-*Enable Global Search and Indexer* setting is on. Switching it off writes
+*Turn on search across all email accounts* setting (*Enable Global Search and
+Indexer* before) is on. **Fedora's package has it off by default** (`all-redhat.js`;
+Mozilla's build has it on), and `prefs.js` names only what differs from the default:
+on Fedora it says `true` or nothing (162.0-1.fc45, scratch profiles, 2026-12-30). So a
+silent `prefs.js` leaves the setting unknown, and never switched on there, Thunderbird still
+creates the file, 1.2 MB with no message in it. In Mozilla's build, switching it off writes
 `user_pref("mailnews.database.global.indexer.enabled", false);` to `prefs.js`
 and stops the indexer, and **the file stays, frozen**: Gloda deletes it only
 when it's corrupt or its schema changes (testbed, Thunderbird 160, 2026-11-21).

@@ -41,8 +41,10 @@ Two things, and neither costs time.
 **Thunderbird, with global search on.** The secretary reads your mail
 and calendar from Thunderbird's own local stores, never over IMAP. Its
 mail search rides Thunderbird's index, which stays up to date only while
-*Settings → General → Enable Global Search and Indexer* is on; with it
-off, the secretary says `MAIL IS OFF` rather than search a stale copy.
+*Settings → General → Turn on search across all email accounts* is on
+(*Enable Global Search and Indexer* in an older Thunderbird). Fedora's
+package has it off by default: turn it on, and give Thunderbird time to
+index. With it switched off, the secretary says `MAIL IS OFF` rather than search a stale copy.
 Without a profile it still boots, says `MAIL IS OFF`, and loses the mail
 and calendar tools; the rest of this chapter assumes you have them.
 

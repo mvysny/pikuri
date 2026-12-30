@@ -206,6 +206,12 @@ describe Pikuri::Thunderbird::Gloda::Mail do
     end
   end
 
+  it 'counts what the index holds, without the deleted' do
+    with_mail do |mail|
+      assert_equal({ messages: 7, downloaded: 5, folders: 2, never_indexed: 0, newest: D4 }, mail.stats)
+    end
+  end
+
   it 'lists every folder holding a copy, the read row first' do
     with_mail do |mail|
       # The read picks the newest row; both copies share a date, so the order

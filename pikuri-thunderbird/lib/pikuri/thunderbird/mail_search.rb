@@ -11,6 +11,8 @@ module Pikuri
     # Sharing: +P_shared_locked+ — no state of its own, and the {Gloda}
     # backend it queries locks; see that class's +== Sharing+.
     class MailSearch < Pikuri::Tool
+      LOGGER = Pikuri.logger_for('Thunderbird::MailSearch')
+
       # @return [Integer] default / max hits returned. The cap protects the
       #   host's context budget (a snippet-laden page is dear on a small local
       #   model); past it, ranking is moot and narrowing is the right move —
@@ -36,6 +38,7 @@ module Pikuri
       # @return [MailSearch]
       def initialize(backend:, profile:)
         @backend = backend
+        @profile = profile
         @trash = UnsearchedTrash.new(backend:, profile:)
         super(
           name: 'thunderbird_mail_search',
@@ -52,7 +55,7 @@ module Pikuri
           },
           execute: lambda { |query: nil, from: nil, to: nil, subject: nil,
                              after: nil, before: nil, folder: nil, limit: DEFAULT_LIMIT|
-            MailSearch.run_search(backend: @backend, trash: @trash, query:, from:, to:, subject:,
+            MailSearch.run_search(backend: @backend, profile: @profile, trash: @trash, query:, from:, to:, subject:,
                                   after:, before:, folder:, limit:)
           },
           trifecta_legs: Pikuri::Thunderbird::INBOUND_LEGS
@@ -62,7 +65,7 @@ module Pikuri
       # @return [Pikuri::Tool::Result] the hits (+"Found 8 messages"+ — the
       #   count only: a subject line is whatever the sender wrote), or
       #   {Pikuri::Tool::Result.error}.
-      def self.run_search(backend:, trash:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
+      def self.run_search(backend:, profile:, trash:, query:, from:, to:, subject:, after:, before:, folder:, limit:)
         # Refuse a match-everything call: with no query and no filter this
         # would dump the whole mailbox newest-first. Every real request has at
         # least one criterion — steer the model to name one.
@@ -84,6 +87,7 @@ module Pikuri
                               after: after_t, before: before_t, folder:)
         note = trash_note(trash.account_names)
         if hits.empty?
+          log_empty(backend.stats, profile, { query:, from:, to:, subject:, after:, before:, folder: })
           empty = query.to_s.strip.empty? ? 'No mail matched those filters.' \
                                           : "No matching mail found for #{query.inspect}."
           return Pikuri::Tool::Result.new(content: [empty, *note].join("\n\n"), summary: 'Found 0 messages')
@@ -100,6 +104,28 @@ module Pikuri
       rescue DatabaseSnapshot::TornError => e
         Pikuri::Tool::Result.error(e.message)
       end
+
+      # Tells a search that rightly found nothing from one that reads the wrong
+      # or an unfinished index. It names which arguments the model gave, never
+      # their values, and counts the folders without naming them: a log line
+      # carries nothing the user or the model wrote. An empty index gets its
+      # likely cause named, as {Profile#gloda_indexing?} can miss it.
+      #
+      # @param stats [Hash{Symbol => Object}] {Gloda::Mail#stats}.
+      # @param profile [Profile]
+      # @param args [Hash{Symbol => String, nil}] the search's arguments.
+      # @return [void]
+      def self.log_empty(stats, profile, args)
+        given = args.reject { |_, v| v.to_s.strip.empty? }.keys.join(', ')
+        hint = '. An empty index: Thunderbird is still to build it, or its Settings → General → "Turn on search ' \
+               'across all email accounts" is off, as it is by default on Fedora'
+        LOGGER.warn("a mail search (#{given}) found nothing in #{profile.dir}, whose index holds " \
+                    "#{Pikuri::Tool.pluralize(stats[:messages], 'message')}, #{stats[:downloaded]} of them with their " \
+                    "text, in #{Pikuri::Tool.pluralize(stats[:folders], 'folder')}, #{stats[:never_indexed]} of them " \
+                    "never indexed; newest message: #{stats[:newest]&.strftime('%Y-%m-%d') || 'none'}" \
+                    "#{hint if stats[:messages].zero?}")
+      end
+      private_class_method :log_empty
 
       # The leading line: affirm completeness when every match fit ("all
       # shown", so the model can trust the set), or — when capped — name the

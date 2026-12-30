@@ -109,6 +109,20 @@ describe Pikuri::Thunderbird::Profile do
     end
   end
 
+  it '.survey names every profile under every root with its index, and what a root lacks' do
+    Dir.mktmpdir do |home|
+      roots = %i[snap apt xdg].to_h { |variant| [variant, File.join(home, variant.to_s)] }
+      FileUtils.mkdir_p([roots[:apt], File.join(roots[:xdg], 'b.default-release')])
+      File.write(File.join(roots[:xdg], 'profiles.ini'),
+                 "[Profile1]\nPath=a.default\n[InstallX]\nDefault=b.default-release\n[Profile0]\nPath=b.default-release\n")
+      File.write(File.join(roots[:xdg], 'b.default-release', 'global-messages-db.sqlite'), 'x' * 1_200_000)
+
+      assert_equal "#{roots[:snap]}: no such folder; #{roots[:apt]}: no profiles.ini; #{roots[:xdg]}: " \
+                   'a.default (no mail index), b.default-release (mail index of 1.2 MB)',
+                   Profile.survey(roots: roots)
+    end
+  end
+
   describe '.default_roots' do
     around do |example|
       saved = ENV['XDG_CONFIG_HOME']

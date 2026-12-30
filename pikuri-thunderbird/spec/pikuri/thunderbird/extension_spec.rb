@@ -305,6 +305,19 @@ describe Pikuri::Thunderbird::Extension do
     end
   end
 
+  it 'warns when the profile has no mail index, naming the profile it read' do
+    Dir.mktmpdir do |dir|
+      previous = Pikuri.log_io
+      Pikuri.log_io = StringIO.new
+      tool_names(dir, File.join(dir, 'cache'))
+      log = Pikuri.log_io.string
+      assert_match(/INFO.*Thunderbird profile: #{Regexp.escape(dir)} \(no mail index\)$/, log)
+      assert_match(/WARN.*Gloda index absent/, log)
+    ensure
+      Pikuri.log_io = previous
+    end
+  end
+
   it 'contributes no snippet when Thunderbird is not installed' do
     skip 'a real Thunderbird root exists on this host' if Pikuri::Thunderbird::Profile.discover
     Dir.mktmpdir do |cache|

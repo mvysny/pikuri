@@ -215,9 +215,11 @@ module Pikuri
       def configure(c)
         profile = Profile.discover(profile_dir: @profile_dir)
         unless profile
-          LOGGER.info('no Thunderbird profile found; thunderbird_* tools disabled on this host.')
+          LOGGER.warn("no Thunderbird profile found; thunderbird_* tools disabled. Looked in #{Profile.survey}")
           return
         end
+        LOGGER.info("Thunderbird profile: #{profile.dir} (#{profile.index_label})" \
+                    "#{". Found in #{Profile.survey}" unless @profile_dir}")
 
         # Gloda backs mail *and* contacts, and also the resolver behind
         # compose's novelty warn — so it is built when any of the three wants
@@ -243,7 +245,7 @@ module Pikuri
       #
       # A host whose whole premise is that mail is present reads this and fails
       # loud: {#configure} deliberately fails *open and quiet* (no index ⇒ log
-      # at info, wire nothing, the agent still constructs), which is right for a
+      # a warning, wire nothing, the agent still constructs), which is right for a
       # general host and wrong for one that just told its user it added a
       # private + untrusted leg. "Wired" and not "available" on purpose —
       # {Gloda#available?} answers whether an index exists, this answers
@@ -286,11 +288,11 @@ module Pikuri
       def wire_gloda(c, profile)
         gloda = Gloda.new(gloda_path: profile.gloda_path, cache_dir: File.join(@cache_base, 'mail'))
         unless gloda.available?
-          LOGGER.info("Gloda index absent (#{profile.gloda_path}); mail and contact tools disabled.")
+          LOGGER.warn("Gloda index absent (#{profile.gloda_path}); mail and contact tools disabled.")
           return nil
         end
         unless profile.gloda_indexing?
-          LOGGER.info("Thunderbird's Global Search is off, so #{profile.gloda_path} is frozen; " \
+          LOGGER.warn("Thunderbird's Global Search is off, so #{profile.gloda_path} is frozen; " \
                       'mail and contact tools disabled.')
           return nil
         end

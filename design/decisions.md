@@ -2107,7 +2107,7 @@ if a reader can run both readings in one sitting.
   pessimistic reading. **A wiring cannot lie the way a declaration can.**
 - ***The flag raises when mail could not be wired.***
   `Thunderbird::Extension#configure` deliberately fails open and quiet (no
-  profile, or no Gloda index ⇒ log at `info`, register nothing, the agent
+  profile, or no Gloda index ⇒ log a warning, register nothing, the agent
   still constructs), which is right for a general host and wrong here: the
   boot map would read `1 of 3` under a flag whose entire purpose is the second
   leg, and the reader would believe they had run Stage 1. So the binary reads

@@ -122,6 +122,35 @@ module Pikuri
         { snap: SNAP_ROOT, apt: APT_ROOT, xdg: File.join(config, 'thunderbird') }
       end
 
+      # Every profile under every root, the unused ones too, for a log line that
+      # shows whether the right one is in sight:
+      #
+      #   Profile.survey
+      #   # => "/home/me/.thunderbird: no such folder; /home/me/.config/thunderbird: " \
+      #   #    "nucle2h5.default (no mail index), 1mvs582m.default-release (mail index of 213.4 MB)"
+      #
+      # @param roots [Hash{Symbol => String}] see {.discover}.
+      # @return [String]
+      def self.survey(roots: default_roots)
+        roots.values.map { |root| "#{root}: #{survey_root(root)}" }.join('; ')
+      end
+
+      # @param root [String]
+      # @return [String]
+      def self.survey_root(root)
+        return 'no such folder' unless File.directory?(root)
+
+        ini_path = File.join(root, 'profiles.ini')
+        return 'no profiles.ini' unless File.file?(ini_path)
+
+        profiles = parse_ini(File.read(ini_path)).select { |name, s| name.start_with?('Profile') && s['Path'] }.values
+        return 'no profile in its profiles.ini' if profiles.empty?
+
+        profiles.map { |s| "#{s['Path']} (#{new(dir: section_dir(s, ini_path), variant: :override).index_label})" }
+                .join(', ')
+      end
+      private_class_method :survey_root
+
       # @param dir [String] resolved profile directory (absolute).
       # @param variant [Symbol] originating root (+:snap+/+:apt+/+:xdg+/+:override+).
       # @return [Profile]
@@ -137,10 +166,20 @@ module Pikuri
       #   +available?+ gate).
       def gloda? = File.file?(gloda_path)
 
+      # @return [String] the Gloda index in a log line: +"mail index of 213.4 MB"+
+      #   or +"no mail index"+.
+      def index_label
+        gloda? ? format('mail index of %.1f MB', File.size(gloda_path) / 1e6) : 'no mail index'
+      end
+
       # @return [Boolean] whether Thunderbird keeps the Gloda index current:
-      #   +false+ once its *Enable Global Search and Indexer* setting is off,
-      #   which stops the indexer and leaves the file in place, frozen; +true+
-      #   when +prefs.js+ is missing or doesn't say (the default is on).
+      #   +false+ when +prefs.js+ says that its *Turn on search across all
+      #   email accounts* setting is off, which stops the indexer and leaves
+      #   the file in place, frozen; +true+ when +prefs.js+ is missing or
+      #   doesn't say. That +true+ is a guess: +prefs.js+ names only what
+      #   differs from the default, on in Mozilla's build but off in Fedora's,
+      #   whose file a sandboxed host can't read. There the setting's off
+      #   shows only as an index without messages ({Gloda::Mail#stats}).
       def gloda_indexing?
         return true unless File.file?(prefs_path)
 

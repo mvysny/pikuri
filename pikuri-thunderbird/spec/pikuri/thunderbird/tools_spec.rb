@@ -39,6 +39,16 @@ describe 'pikuri-thunderbird tools' do
     path
   end
 
+  # @return [String] what pikuri logged during the block
+  def logged
+    previous = Pikuri.log_io
+    Pikuri.log_io = StringIO.new
+    yield
+    Pikuri.log_io.string
+  ensure
+    Pikuri.log_io = previous
+  end
+
   def gloda(dir) = Pikuri::Thunderbird::Gloda.new(gloda_path: make_gloda(dir), cache_dir: File.join(dir, 'gc'))
   def mail(g) = Pikuri::Thunderbird::Gloda::Mail.new(gloda: g)
   def profile(dir) = Pikuri::Thunderbird::Profile.new(dir: dir, variant: :override)
@@ -203,6 +213,35 @@ describe 'pikuri-thunderbird tools' do
         assert_match(/raise limit/, capped)
 
         assert_match(/all shown/, tool.run('query' => 'invoice', 'limit' => 10).to_s)
+        g.close
+      end
+    end
+
+    it 'logs what the index holds when it finds nothing, and not what was searched for' do
+      Dir.mktmpdir do |dir|
+        g = gloda(dir)
+        tool = Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir))
+        assert_empty logged { tool.run('query' => 'invoice') }
+
+        log = logged { tool.run('query' => 'zzzznope', 'folder' => 'Secret', 'from' => '') }
+        assert_match(/WARN.*a mail search \(query, folder\) found nothing in #{Regexp.escape(dir)}, whose index holds /, log)
+        assert_includes log, '1 message, 1 of them with their text, in 1 folder, 0 of them never indexed; ' \
+                             "newest message: #{Time.utc(2026, 3, 1).getlocal.strftime('%Y-%m-%d')}"
+        refute_match(/zzzznope|Secret|INBOX|An empty index/, log)
+        g.close
+      end
+    end
+
+    it 'names the setting in the log when the index holds no mail at all' do
+      Dir.mktmpdir do |dir|
+        g = gloda(dir)
+        db = SQLite3::Database.new(File.join(dir, 'global-messages-db.sqlite'))
+        db.execute_batch('DELETE FROM messages; DELETE FROM messagesText_content; DELETE FROM folderLocations;')
+        db.close
+        log = logged do
+          Pikuri::Thunderbird::MailSearch.new(backend: mail(g), profile: profile(dir)).run('from' => 'alice')
+        end
+        assert_match(/0 messages, .* in 0 folders, .*newest message: none\. An empty index: .*by default on Fedora/, log)
         g.close
       end
     end

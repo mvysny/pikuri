@@ -32,6 +32,7 @@ march on.
 - Fix `Pikuri::Fileindex::LocalSearch.unavailable_reason` asking whether `localsearch` is installed when a Flatpak's manifest doesn't grant the file index: it now names the permissions to add.
 - Change every tool description and error to name another tool exactly ("the `read` tool", with "if you have it" where a host may not have wired it), and fix `fileindex_search` promising that `fileindex_read` gives a file's current text when it gives the indexed snapshot.
 - Fix `Pikuri::Thunderbird::Profile.discover` missing a recent Thunderbird's profile: it now also probes `$XDG_CONFIG_HOME/thunderbird` (variant `:xdg`, with `Profile.default_roots` replacing `ROOTS`), and takes the profile a `profiles.ini` names under `[Install…]` over the empty one marked `Default=1`.
+- Add log lines that tell a missing mail from a missing mailbox: `Pikuri::Thunderbird::Extension` names the profile it reads and every one it sees (`Profile.survey`), warns when there is none, no index or a switched-off one, and a mail search that finds nothing warns with the index's counts (`Gloda::Mail#stats`).
 
 ## [0.2.0] - 2026-11-22
 
