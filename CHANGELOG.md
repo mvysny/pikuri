@@ -48,6 +48,7 @@ march on.
 - **Breaking:** `Pikuri::Thunderbird::Gloda::Contacts` is now `ThunderbirdDesktop::Contacts`, and its `#resolve(query, limit:)` is `#search(query:, limit:)`, which answers a page: read its `hits`.
 - **Breaking:** The id that `thunderbird_calendar_search` gives and `thunderbird_calendar_read` takes now starts with the calendar's, as the same event can be in several calendars.
 - **Breaking:** `Pikuri::Thunderbird::Handoff.new` takes `drafts:`, a `ThunderbirdDesktop::Drafts`, instead of `launcher:`.
+- Support Flathub's Thunderbird: its profile is found, and drafts open in it.
 - Fix drafts opening in Thunderbird's default profile when `Extension.new(profile_dir:)` picked another.
 - `thunderbird_mail_compose` refuses a recipient that isn't one bare address, `Mira <mira@lumo.example>` say, since Thunderbird can read an odd one as two recipients.
 - `thunderbird_mail_reply` leaves out an original's recipient whose address a draft can't carry, and says how many it left out.

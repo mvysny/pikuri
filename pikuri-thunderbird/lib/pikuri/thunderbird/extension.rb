@@ -163,7 +163,7 @@ module Pikuri
       USAGE
 
       # @param profile_dir [String, nil] explicit Thunderbird profile
-      #   directory; +nil+ auto-discovers (snap then apt root).
+      #   directory; +nil+ auto-discovers ({ThunderbirdDesktop::Profile.discover}).
       # @param cache_dir [String, nil] base dir for the snapshot copies;
       #   +nil+ mints a fresh per-process {Pikuri::Paths.new_temp} (reaped at
       #   exit), so two concurrent pikuri-thunderbird processes never share — and

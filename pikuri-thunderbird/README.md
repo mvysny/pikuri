@@ -26,8 +26,8 @@ reply, so an assistant manipulated by a message it read can leave it out. See
 
 ## Requirements
 
-- Linux, with Thunderbird installed as a snap or from your distro's packages
-  (Thunderbird's Flatpak isn't supported).
+- Linux, with Thunderbird installed from your distro's packages, as a snap or
+  as Flathub's Flatpak.
 - For mail search: *Settings → General → Turn on search across all email
   accounts* (*Enable Global Search and Indexer* in an older Thunderbird) on. It
   is by default, but not in Fedora's package.

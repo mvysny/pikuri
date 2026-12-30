@@ -221,7 +221,7 @@ module Pikuri
       # result rather than {DESCRIPTION}, which is fixed when the agent starts
       # and would outlive the user turning Trash on.
       #
-      # @param names [Array<String>] from {ThunderbirdDesktop::UnsearchedTrash#account_names}.
+      # @param names [Array<String>] from {ThunderbirdDesktop::Mailbox::Page#unsearched_trash}.
       # @return [String, nil] +nil+ when every Trash was searched.
       def self.trash_note(names)
         return if names.empty?

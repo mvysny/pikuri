@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'sqlite3'
-
 describe 'pikuri-thunderbird tools' do
   # Yields a mailbox with one mail in it, its search tool, and that mail's id.
   def with_invoice
@@ -78,31 +76,6 @@ describe 'pikuri-thunderbird tools' do
         end
         fake.folder('Trash', searched: true)
         refute_match(/Not searched/, tool.run('query' => 'invoice').to_s)
-      end
-    end
-
-    # thunderbird_desktop decides this, but has no spec for it.
-    it "doesn't name Junk, a removed account's Trash, or that of Local Folders while it is empty" do
-      with_invoice do |fake, tool|
-        fake.folder('Junk')
-        File.write(fake.profile.prefs_path, <<~JS, mode: 'a')
-          user_pref("mail.server.server2.type", "none");
-          user_pref("mail.server.server2.hostname", "Local Folders");
-          user_pref("mail.server.server2.userName", "nobody");
-          user_pref("mail.server.server2.name", "Local Folders");
-          user_pref("mail.server.server2.directory-rel", "[ProfD]Mail/Local Folders");
-        JS
-        SQLite3::Database.new(fake.profile.gloda_path) do |db|
-          %w[mailbox://nobody@Local%20Folders/Trash imap://gone@old.example/Trash].each do |uri|
-            db.execute("INSERT INTO folderLocations(folderURI, name, indexingPriority) VALUES (?, 'Trash', -1)", [uri])
-          end
-        end
-        assert_match(/the Trash of me@example\.com\. /, tool.run('query' => 'invoice').to_s)
-
-        local = File.join(fake.profile.dir, 'Mail', 'Local Folders')
-        FileUtils.mkdir_p(local)
-        File.write(File.join(local, 'Trash'), "From - x\r\n")
-        assert_match(/the Trash of me@example\.com, Local Folders\. /, tool.run('query' => 'invoice').to_s)
       end
     end
 

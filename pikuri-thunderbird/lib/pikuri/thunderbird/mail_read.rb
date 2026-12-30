@@ -17,12 +17,12 @@ module Pikuri
     # Sharing: +P_shared_locked+ — no state of its own, and the {ThunderbirdDesktop::Mailbox}
     # it queries is safe to share.
     class MailRead < Pikuri::Tool
-      # @return [Integer] hard cap on the body bytes returned. Gloda keeps at
-      #   most {ThunderbirdDesktop::Gloda::PART_CAP} of each body part, but the parts of a message
+      # @return [Integer] hard cap on the body bytes returned. Thunderbird's
+      #   index keeps some 20 KB of each body part, but the parts of a message
       #   carrying forwards add up.
       MAX_BODY = 40 * 1024
 
-      # @return [String] ends a body that reached {ThunderbirdDesktop::Gloda::PART_CAP}.
+      # @return [String] ends a body that is {ThunderbirdDesktop::Mailbox::Message#cut?}.
       CUT_NOTE = "[The message may continue past this point: Thunderbird's search index keeps only about " \
                  'the first 20 KB of its text. Ask the user to open it in Thunderbird for the rest.]'
 
@@ -95,7 +95,7 @@ module Pikuri
           Folder: #{rec.folder}
           Attachments:#{listing}
 
-          #{rec.downloaded? ? body(rec.body) : NOT_DOWNLOADED_NOTE}
+          #{rec.downloaded? ? body(rec) : NOT_DOWNLOADED_NOTE}
         MSG
         Pikuri::Tool::Result.new(content: message,
                                  summary: "Read #{Pikuri::Tool.format_bytes(message.bytesize)}")
@@ -132,11 +132,12 @@ module Pikuri
       # string fails the JSON encoding of the whole request, so the torn
       # tail is scrubbed away.
       #
+      # @param message [ThunderbirdDesktop::Mailbox::Message]
       # @return [String] the body, truncated with a marker if over {MAX_BODY},
-      #   and ending in {CUT_NOTE} if Gloda may have cut it.
-      def self.body(text)
-        text = text.to_s
-        note = text.bytesize >= ThunderbirdDesktop::Gloda::PART_CAP ? "\n\n#{CUT_NOTE}" : ''
+      #   and ending in {CUT_NOTE} if Thunderbird may have cut it.
+      def self.body(message)
+        text = message.body
+        note = message.cut? ? "\n\n#{CUT_NOTE}" : ''
         return "#{text}#{note}" if text.bytesize <= MAX_BODY
 
         "#{text.byteslice(0, MAX_BODY).scrub('')}\n\n… [truncated; message longer than #{MAX_BODY / 1024} KB] …#{note}"
