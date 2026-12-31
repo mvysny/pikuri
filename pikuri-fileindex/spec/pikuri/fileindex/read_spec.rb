@@ -44,6 +44,16 @@ RSpec.describe Pikuri::Fileindex::Read do
       assert_empty backend.calls
     end
 
+    it 'reads a text with control characters in it, leaving them out' do
+      out = read(text: "\x01\x02\x03\x04\x05 zebra\nn\u0000ul\tč\n").to_s
+      assert_includes out, "     1\t zebra\n     2\tnul\tč"
+    end
+
+    it 'renders a text the extractor refuses as an Error observation' do
+      out = read(text: "%PDF-1.4\n1 0 obj << >> endobj\n").to_s
+      assert out.start_with?("Error: can't read the indexed text of #{docs}/x.txt: "), out
+    end
+
     it 'refuses a relative path' do
       assert_equal "Error: path must be absolute, got 'note.txt'.", read(path: 'note.txt').to_s
     end

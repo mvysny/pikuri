@@ -58,6 +58,30 @@ RSpec.describe Pikuri::Extractor do
       end
     end
 
+    it 'raises Unsupported for binary content labelled text/*' do
+      ole2 = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".b + ("\x00" * 64).b
+      %w[text/plain text/rtf].each do |type|
+        err = assert_raises(Pikuri::Extractor::Unsupported) { extract(ole2, content_type: type) }
+        assert_includes err.message, type
+      end
+    end
+
+    it 'raises Unsupported for a PDF labelled text/plain, even when its head reads as text' do
+      assert_raises(Pikuri::Extractor::Unsupported) do
+        extract("%PDF-1.4\n1 0 obj << >> endobj\n", content_type: 'text/plain')
+      end
+    end
+
+    it 'raises Unsupported for UTF-16 text, which would come out as garbage tagged UTF-8' do
+      assert_raises(Pikuri::Extractor::Unsupported) do
+        extract("\uFEFFhello".encode(Encoding::UTF_16LE).b, content_type: 'text/plain')
+      end
+    end
+
+    it 'passes text/* in an 8-bit charset through' do
+      assert_equal "K\xF6ln".b, extract("K\xF6ln".b, content_type: 'text/plain').b
+    end
+
     it 'raises Unsupported for an empty-string content-type (missing header is not nil)' do
       assert_raises(Pikuri::Extractor::Unsupported) { extract('whatever', content_type: '') }
     end

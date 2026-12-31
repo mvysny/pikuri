@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/mvysny/thunderbird_desktop.git
-  revision: 57aa9b057febebde23a7495c8062eff3d21c9ea1
+  revision: 84cac7207a0d1cafacd40e0e23346f8ab5fe2efc
   branch: master
   specs:
     thunderbird_desktop (0.1.0)

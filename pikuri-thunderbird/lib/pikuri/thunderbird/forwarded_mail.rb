@@ -26,11 +26,10 @@ module Pikuri
       # @return [String] headers, attachment list and text body.
       def self.render(bytes, handle:)
         forward = ThunderbirdDesktop::ForwardedMail.parse(bytes)
-        mail = forward.mail
         attachments = forward.attachments
 
-        headers = [['Subject', forward.subject], ['From', field(mail, :from)], ['To', field(mail, :to)],
-                   ['Cc', field(mail, :cc)], ['Date', date(mail)]]
+        headers = [['Subject', forward.subject], ['From', forward.from], ['To', forward.to],
+                   ['Cc', forward.cc], ['Date', date(forward.mail)]]
         lines = headers.filter_map { |name, value| "#{name}: #{clean(value)}" if value && !value.to_s.empty? }
         lines << (attachments.empty? ? 'Attachments: (none)' : "Attachments:\n#{listing(attachments, handle)}")
         "#{lines.join("\n")}\n\n#{body(forward.body_parts)}"
@@ -74,14 +73,6 @@ module Pikuri
         "#{name} (#{att.content_type}, #{Pikuri::Tool.format_bytes(att.part.body.decoded.bytesize)})"
       end
       private_class_method :describe
-
-      # @param mail [Mail::Message]
-      # @param name [Symbol]
-      # @return [String, nil] the decoded header, or +nil+ when absent.
-      def self.field(mail, name)
-        mail[name]&.decoded
-      end
-      private_class_method :field
 
       # @param mail [Mail::Message]
       # @return [String, nil] +"2026-11-09 22:14"+, +"?"+ for one that is no date, or +nil+ when absent.

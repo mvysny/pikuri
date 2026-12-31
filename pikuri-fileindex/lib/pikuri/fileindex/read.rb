@@ -52,6 +52,10 @@ module Pikuri
       #   turn.
       PATTERN_TIMEOUT = 2
 
+      # @return [String] the control characters {Pikuri::FileType.binary?}
+      #   counts, as a +String#delete+ set: all but tab and the line breaks.
+      CONTROL = "\x00-\x08\x0E-\x1F"
+
       # @return [String] opencode-shape description (summary + Usage).
       DESCRIPTION = <<~DESC
         Read a file's full text from the desktop search index, with line numbers.
@@ -140,7 +144,7 @@ module Pikuri
                                             'For a file just written, use the `read` tool, if you have it.')
         end
 
-        text = wrap(text)
+        text = wrap(strip_control(text))
         return grep(text, regex, offset: offset, limit: limit) if regex
 
         page = Pikuri::Extractor.extract_paged(
@@ -149,6 +153,8 @@ module Pikuri
         Pikuri::Tool::Result.page(page, empty_note: '(No indexed text for this file.)')
       rescue backend::CommandError => e
         Pikuri::Tool::Result.error("#{backend.label}: #{e.message}")
+      rescue Pikuri::Extractor::Error => e
+        Pikuri::Tool::Result.error("can't read the indexed text of #{path}: #{e.message}")
       end
 
       # The lines of +text+ from +offset+ on that match +regex+, +cat -n+
@@ -207,6 +213,17 @@ module Pikuri
                                  summary: "Found #{Pikuri::Tool.pluralize(rows.size, 'line')}")
       end
       private_class_method :grep_result
+
+      # Recoll stores control characters as it finds them, and a PDF whose font
+      # maps glyphs to them is full of them. They mean nothing to the model, and
+      # {Pikuri::Extractor} would refuse the text as binary.
+      #
+      # @param text [String] a file's indexed text
+      # @return [String] +text+ without {CONTROL}, its line numbers unchanged
+      def self.strip_control(text)
+        text.b.delete(CONTROL).force_encoding(text.encoding)
+      end
+      private_class_method :strip_control
 
       # @param text [String] a file's indexed text
       # @return [String] +text+ with each line longer than

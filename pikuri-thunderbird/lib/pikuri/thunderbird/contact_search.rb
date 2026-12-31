@@ -29,7 +29,8 @@ module Pikuri
         Resolve a person's name (or a partial address) to their email address(es), drawn from the user's own Thunderbird correspondence history.
 
         Usage:
-        - Give a name ("Jon Snow") or a fragment ("jon", "acme.com") to find who the user has actually mailed or received mail from.
+        - Give a name ("Jon Snow"), an address or a domain ("acme.com") to find who the user has actually mailed or received mail from.
+        - The start of each word is enough ("jon sn", "jon@ac"), but every word must match: if nothing is found, try fewer or shorter ones.
         - Returns ranked candidates as Name <address> with a familiarity signal — addresses the user has sent mail to rank highest — and never picks one for you.
         - Use it to fill a recipient before drafting mail, then confirm the address with the user: a look-alike sender can appear in received mail, so resolution alone is not proof.
         - Reads Thunderbird's own local index only; it never connects to any server.
@@ -43,7 +44,7 @@ module Pikuri
           name: 'thunderbird_contact_search',
           description: DESCRIPTION,
           parameters: Parameters.build { |p|
-            p.required_string :query, 'A name or partial address to resolve, e.g. "Jon Snow".'
+            p.required_string :query, 'A name or address to resolve, or the start of one, e.g. "Jon Snow".'
             p.optional_integer :limit, "Max candidates (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT}), e.g. 5."
           },
           execute: lambda { |query:, limit: DEFAULT_LIMIT|

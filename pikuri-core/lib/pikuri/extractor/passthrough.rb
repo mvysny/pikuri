@@ -6,17 +6,20 @@ module Pikuri
     # text passes through verbatim (forced to UTF-8, invalid bytes left in, as
     # +File.read+ does). Markdown, source files, JSON, robots.txt land here.
     #
-    # Matching splits on whether the transport gave a content-type:
+    # A claim needs both the content-type and the bytes to say text; anything
+    # else stays unclaimed and surfaces as {Unsupported}:
     #
-    # * With one (the web path): claim +text/*+ only — a non-text type no
-    #   earlier extractor claimed is *not* second-guessed by sniffing
-    #   (+application/octet-stream+ gets the {Unsupported} refusal).
-    # * Without one (the local-file path, {FileType.detect_mime} → +nil+): claim
-    #   anything passing {FileType.binary?} on the sample; opaque binaries stay
-    #   unclaimed and surface as {Unsupported}. A format {FileType.detect_mime}
-    #   recognises is never text, however ASCII its head: a PDF's first 4 KB of
-    #   dictionaries passes {FileType.binary?}, and would reach the model raw on
-    #   a host without a PDF extractor.
+    # * The content-type is +text/*+, or +nil+ when the transport has none (a
+    #   local file). A non-text type no earlier extractor claimed is *not*
+    #   second-guessed by sniffing: +application/octet-stream+ is refused,
+    #   however readable.
+    # * The sample passes {FileType.binary?}, as a +text/*+ label can lie: an
+    #   old Word +.doc+ saved as +.rtf+ arrives as +text/rtf+. UTF-16 text is
+    #   refused too, for its zero bytes: tagged UTF-8 it would be garbage.
+    # * {FileType.detect_mime} doesn't recognise the sample. Such a format is
+    #   never text, however ASCII its head: a PDF's first 4 KB of dictionaries
+    #   passes {FileType.binary?}, and would reach the model raw on a host
+    #   without a PDF extractor.
     module Passthrough
       # @return [Symbol] {Page#kind} tag.
       def self.kind
@@ -28,7 +31,7 @@ module Pikuri
       #   +nil+ when the transport has none.
       # @return [Boolean]
       def self.matches?(sample:, content_type:)
-        return content_type.start_with?('text/') unless content_type.nil?
+        return false unless content_type.nil? || content_type.start_with?('text/')
 
         FileType.detect_mime(sample).nil? && !FileType.binary?(sample)
       end
