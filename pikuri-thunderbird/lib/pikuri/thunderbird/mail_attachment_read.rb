@@ -114,7 +114,10 @@ module Pikuri
       rescue ThunderbirdDesktop::EmptyIndex
         Pikuri::Tool::Result.error(MailSearch::EMPTY_INDEX)
       rescue Pikuri::Extractor::Unsupported
-        Pikuri::Tool::Result.error("unsupported format #{mime || found.content_type}, can't extract text on this host.")
+        # Text is always supported, so a label of text/* lied.
+        format = mime || found.content_type
+        format = "binary or UTF-16 (labelled #{format})" if format.start_with?('text/')
+        Pikuri::Tool::Result.error("unsupported format #{format}, can't extract text on this host.")
       rescue Pikuri::Extractor::Error => e
         Pikuri::Tool::Result.error(e.message)
       rescue ThunderbirdDesktop::Error => e

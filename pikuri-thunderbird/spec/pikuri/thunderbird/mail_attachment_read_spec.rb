@@ -132,6 +132,11 @@ describe Pikuri::Thunderbird::MailAttachmentRead do
     end
   end
 
+  it 'blames the content, not the type, for a binary labelled text/*' do
+    assert_equal "Error: unsupported format binary or UTF-16 (labelled text/rtf), can't extract text on this host.",
+                 read(tool_finding(attachment('a.rtf', 'text/rtf', "\x00\x01\x02".b)), 1).content
+  end
+
   it 'refuses a PDF on a host without a PDF reader, even when its first bytes look like text' do
     with_tools do |tool|
       assert_equal "Error: unsupported format application/pdf, can't extract text on this host.",

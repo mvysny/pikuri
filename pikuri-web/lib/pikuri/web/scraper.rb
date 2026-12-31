@@ -79,7 +79,12 @@ module Pikuri
       def self.extract(fetched)
         Pikuri::Extractor.extract(StringIO.new(fetched.body), content_type: fetched.content_type)
       rescue Pikuri::Extractor::Unsupported
-        raise FetchError, "unsupported content-type #{fetched.content_type.inspect} for #{fetched.url}"
+        type = fetched.content_type
+        raise FetchError, "unsupported content-type #{type.inspect} for #{fetched.url}" unless type.start_with?('text/')
+
+        # Text is always supported, so the label lied.
+        raise FetchError, "can't read #{fetched.url}: labelled #{type.inspect}, " \
+                          "but the content is #{Pikuri::FileType.detect_mime(fetched.body) || 'binary or UTF-16'}"
       rescue Pikuri::Extractor::Error => e
         raise FetchError, e.message
       end

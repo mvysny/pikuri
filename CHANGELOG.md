@@ -67,6 +67,7 @@ march on.
 - Fix `thunderbird_mail_reply` finding no recipient when the sender's name has raw Latin-1 in it, and refuse an address with a byte that couldn't be read.
 - Fix `Pikuri::Extractor::Passthrough` handing a binary labelled `text/*` to the LLM as text, an old Word `.doc` saved as `.rtf` say: it is now `Unsupported`, as is UTF-16 text; `fileindex_read` drops the control characters in an indexed text, so it still reads one full of them.
 - Fix the `fetch` tool (`Pikuri::Web::Fetch`) handing a binary labelled `text/*`, `application/json` or another textual type to the LLM: it now refuses one by its bytes, as it does UTF-16 text.
+- `web_scrape` and `thunderbird_mail_attachment_read` say that the content is binary when they refuse a binary labelled `text/*`, rather than call the text type unsupported.
 
 ## [0.2.0] - 2026-11-22
 

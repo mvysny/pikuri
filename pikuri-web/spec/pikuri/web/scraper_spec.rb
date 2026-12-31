@@ -198,6 +198,14 @@ RSpec.describe Pikuri::Web::Scraper, '.visit' do
     assert_includes err.message, 'https://example.com/blob'
   end
 
+  it 'blames the content, not the content-type, for a binary labelled text/*' do
+    { "\x00\x01\x02".b => 'binary or UTF-16', "GIF89a\x00".b => 'image/gif' }.each do |body, content|
+      stubs.get('https://example.com/blob') { [200, { 'content-type' => 'text/plain' }, body] }
+      err = assert_raises(Pikuri::Web::Scraper::FetchError) { described_class.visit('https://example.com/blob') }
+      assert_equal "can't read https://example.com/blob: labelled \"text/plain\", but the content is #{content}", err.message
+    end
+  end
+
   it 'raises FetchError when the content-type is missing' do
     stubs.get('https://example.com/blob') { [200, {}, 'whatever'] }
     err = assert_raises(Pikuri::Web::Scraper::FetchError) { described_class.visit('https://example.com/blob') }
