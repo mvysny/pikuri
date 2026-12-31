@@ -66,6 +66,7 @@ march on.
 - `thunderbird_contact_search` finds somebody by the start of each word of their name or address, `mira kosk` or `mira@lum`, and only if every word matches.
 - Fix `thunderbird_mail_reply` finding no recipient when the sender's name has raw Latin-1 in it, and refuse an address with a byte that couldn't be read.
 - Fix `Pikuri::Extractor::Passthrough` handing a binary labelled `text/*` to the LLM as text, an old Word `.doc` saved as `.rtf` say: it is now `Unsupported`, as is UTF-16 text; `fileindex_read` drops the control characters in an indexed text, so it still reads one full of them.
+- Fix the `fetch` tool (`Pikuri::Web::Fetch`) handing a binary labelled `text/*`, `application/json` or another textual type to the LLM: it now refuses one by its bytes, as it does UTF-16 text.
 
 ## [0.2.0] - 2026-11-22
 

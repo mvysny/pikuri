@@ -88,6 +88,27 @@ RSpec.describe Pikuri::Web::Fetch, '.fetch' do
     assert_includes result, 'application/octet-stream'
   end
 
+  it 'refuses a binary body whatever textual type it is labelled' do
+    ole2 = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".b + ("\x00" * 64).b
+    %w[text/plain text/rtf application/json].each do |type|
+      stub_fetched(body: ole2, content_type: type)
+      assert_equal "Error: refused to fetch https://example.com/x: labelled #{type.inspect}, " \
+                   'but the content is binary or UTF-16', described_class.fetch('https://example.com/x').to_s
+    end
+  end
+
+  it 'refuses a PDF labelled text/plain, even when its head reads as text' do
+    stub_fetched(body: "%PDF-1.4\n1 0 obj << >> endobj\n", content_type: 'text/plain')
+    assert_includes described_class.fetch('https://example.com/x').to_s, 'but the content is application/pdf'
+  end
+
+  it 'accepts an empty body, and one in an 8-bit charset' do
+    ['', "K\xF6ln".b].each do |body|
+      stub_fetched(body: body, content_type: 'text/plain')
+      assert_equal body, described_class.fetch('https://example.com/x').to_s
+    end
+  end
+
   it 'truncates output above max_chars and appends a marker noting the original length' do
     stub_fetched(body: 'a' * 100, content_type: 'text/plain')
     result = described_class.fetch('https://example.com', max_chars: 10).to_s

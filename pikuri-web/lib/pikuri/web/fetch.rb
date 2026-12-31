@@ -3,7 +3,7 @@
 module Pikuri
   module Web
     # Truncation policy and Tool spec for the +fetch+ tool. HTTP work lives in
-    # {Web::Scraper.fetch}; this wrapper accepts only textual content-types,
+    # {Web::Scraper.fetch}; this wrapper accepts only textual content,
     # applies a character cap, and exposes the result in OpenAI tool-call shape.
     # Sister of {Web::Scrape} but with no extraction pass — bodies are
     # returned verbatim, for raw textual data (JSON APIs, CSV, +robots.txt+,
@@ -47,10 +47,10 @@ module Pikuri
 
       # Download +url+ via {Web::Scraper.fetch} and return the body verbatim,
       # if the content-type is textual (any +text/*+ plus
-      # {TEXTUAL_APPLICATION_TYPES}); anything else (PDF, image, binary) yields
-      # an +"Error: ..."+ string. Cached on disk keyed by URL; +max_chars+ is
-      # *not* in the key (values share one entry, truncation runs after the
-      # lookup). Cached only on success — {Scraper::FetchError} is caught
+      # {TEXTUAL_APPLICATION_TYPES}) and the bytes are too; anything else (PDF,
+      # image, binary) yields an +"Error: ..."+ string. Cached on disk keyed by
+      # URL; +max_chars+ is *not* in the key (values share one entry, truncation
+      # runs after the lookup). Cached only on success — {Scraper::FetchError} is caught
       # outside +cache.fetch+, so failures are never persisted; other
       # exceptions bubble up.
       #
@@ -68,20 +68,29 @@ module Pikuri
         Tool::Result.error(e.message)
       end
 
-      # GET +url+ and verify the content-type is textual. Always hits the
+      # GET +url+ and verify that it is textual: by the content-type, then by
+      # the bytes, as a server can label a binary +text/plain+. UTF-16 text is
+      # refused too, as {Pikuri::Extractor::Passthrough} does. Always hits the
       # network (caller caches/truncates).
       #
       # @param url [String]
       # @return [String] response body
       # @raise [Scraper::FetchError] on HTTP non-2xx, network failure, redirect
-      #   exhaustion, missing +Location+, or a non-textual content-type
+      #   exhaustion, missing +Location+, or a non-textual content-type or body
       def self.download(url)
         fetched = Scraper.fetch(url)
-        return fetched.body if textual?(fetched.content_type)
+        unless textual?(fetched.content_type)
+          raise Scraper::FetchError,
+                "refused to fetch #{url}: content-type #{fetched.content_type.inspect} " \
+                'is not textual (use the `web_scrape` tool, if you have it, for rendered pages)'
+        end
+
+        mime = FileType.detect_mime(fetched.body)
+        return fetched.body if mime.nil? && !FileType.binary?(fetched.body)
 
         raise Scraper::FetchError,
-              "refused to fetch #{url}: content-type #{fetched.content_type.inspect} " \
-              'is not textual (use the `web_scrape` tool, if you have it, for rendered pages)'
+              "refused to fetch #{url}: labelled #{fetched.content_type.inspect}, " \
+              "but the content is #{mime || 'binary or UTF-16'}"
       end
 
       # @param content_type [String] normalized content-type from {Scraper.fetch}
