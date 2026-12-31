@@ -181,9 +181,9 @@ as a guarantee:
   itself inside a VM or container.
 - **What pikuri leaves on disk.** `fetch`, `web_scrape` and
   `web_search` keep what they fetched in `~/.cache/pikuri/url_cache/`
-  for two hours, and the Thunderbird tools read a copy of your mail
-  and calendar databases under `~/.cache/pikuri/temp-*/`, deleted
-  when pikuri exits. Any program running as you can read both, and so
+  for two hours, and the Thunderbird tools read a copy of your mail,
+  address book and calendar databases under `~/.cache/pikuri/temp-*/`,
+  deleted when pikuri exits. Any program running as you can read both, and so
   can a backup that includes `~/.cache`; only disk encryption guards
   them.
 - **A host that renders the model's Markdown.** If your UI fetches

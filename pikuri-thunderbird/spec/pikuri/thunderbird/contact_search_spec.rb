@@ -24,6 +24,52 @@ describe Pikuri::Thunderbird::ContactSearch do
     end
   end
 
+  it 'says who is in the address book, and asks for no check of an address there' do
+    with_reader do |fake, reader|
+      fake.contact('Mary Smith', ['mary@x.example', 'mary@home.example', 'mary@work.example'], nickname: 'Grandma')
+      fake.mail(from: ThunderbirdDesktop::Testing::FakeProfile::USER, to: ['mary@x.example'], subject: 'Hi', folder: 'Sent')
+      fake.mail(from: 'mary@home.example', subject: 'Hi')
+
+      assert_equal <<~TEXT.chomp, described_class.new(backend: reader.contacts).run('query' => 'grandma').content
+        3 contacts (best first):
+
+        Mary Smith <mary@x.example>
+          in the address book; you have sent mail to this address 1× (1 appearances in all) — an established contact.
+
+        Mary Smith <mary@home.example>
+          in the address book; appears in received mail (1×), and you have never sent here.
+
+        Mary Smith <mary@work.example>
+          in the address book; no mail with this address was found, and you have never sent here.
+      TEXT
+    end
+  end
+
+  it 'names an address book that it could not search, after the hits and on an empty result' do
+    with_reader do |fake, reader|
+      fake.mail(from: 'mira@lumo.example', subject: 'Hi')
+      fake.contact('Jon Snow', ['jon@acme.example'], book: 'Work')
+      path = Dir.glob(File.join(fake.profile.dir, 'abook*.sqlite')).max_by { |file| File.mtime(file) }
+      File.write(path, 'not a database')
+
+      tool = described_class.new(backend: reader.contacts)
+      %w[mira jon].zip([1, 0]) do |query, found|
+        result = tool.run('query' => query)
+        assert_equal "Found #{found} contact#{'s' unless found == 1}", result.summary
+        assert_match(/^Not searched, .*\n- Work: this address book's file can't be read/, result.content)
+      end
+    end
+  end
+
+  it 'finds somebody in the address book while the mail index is empty, and says that it is' do
+    with_reader do |fake, reader|
+      fake.contact('Jon Snow', ['jon@acme.example'])
+      result = described_class.new(backend: reader.contacts).run('query' => 'jon')
+      assert_equal 'Found 1 contact', result.summary
+      assert_match(/- mail index: it holds no mail.*Turn on search across all email accounts/, result.content)
+    end
+  end
+
   it 'reports no match plainly' do
     with_reader do |fake, reader|
       fake.mail(from: 'mira@lumo.example', subject: 'Hi')

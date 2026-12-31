@@ -61,13 +61,14 @@ march on.
 - Fix the mail tools giving a mail's last recipient somebody else's name from the address book, so that `thunderbird_contact_search` could answer with the wrong person's address, and cutting an address with an apostrophe, `sean.o'brien@acme.example` to `brien@acme.example`.
 - Fix `pikuri-pdf` allowing a `pdf-reader` that a malicious PDF can make exhaust memory or CPU (CVE-2026-159134): it now depends on `~> 2.18` (was `~> 2.15`).
 - Fix `thunderbird_mail_attachment_read` failing on a forwarded mail whose date is malformed or whose subject, sender or recipients have an encoded word beside raw Latin-1, leaving out the text of one without a Content-Type, and giving a file sent by some Mac programs, or one after an empty part, as something else.
-- `thunderbird_contact_search` finds a mail's recipient by the name their address book card had when Thunderbird indexed the mail, and a mail to thousands no longer holds up it or a search by recipient for seconds.
+- Fix a mail to thousands holding up `thunderbird_contact_search` and a search by recipient for seconds.
 - Fix `thunderbird_mail_read` saying that a mail in Cyrillic, say, may be cut off when it is whole: Thunderbird's limit is 20,000 characters, not bytes.
 - `thunderbird_contact_search` finds somebody by the start of each word of their name or address, `mira kosk` or `mira@lum`, and only if every word matches.
 - Fix `thunderbird_mail_reply` finding no recipient when the sender's name has raw Latin-1 in it, and refuse an address with a byte that couldn't be read.
 - Fix `Pikuri::Extractor::Passthrough` handing a binary labelled `text/*` to the LLM as text, an old Word `.doc` saved as `.rtf` say: it is now `Unsupported`, as is UTF-16 text; `fileindex_read` drops the control characters in an indexed text, so it still reads one full of them.
 - Fix the `fetch` tool (`Pikuri::Web::Fetch`) handing a binary labelled `text/*`, `application/json` or another textual type to the LLM: it now refuses one by its bytes, as it does UTF-16 text.
 - `web_scrape` and `thunderbird_mail_attachment_read` say that the content is binary when they refuse a binary labelled `text/*`, rather than call the text type unsupported.
+- `thunderbird_contact_search` looks in Thunderbird's address books too, by name, nickname or address, puts first whom the user has there or has mailed, no longer finds a mailing list by its posters' names, and names an address book it couldn't search.
 
 ## [0.2.0] - 2026-11-22
 
